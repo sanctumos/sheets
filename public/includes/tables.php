@@ -21,6 +21,8 @@ const SHEETS_MAX_CELL_TEXT = 10000;
 const SHEETS_MAX_FORMULA_LENGTH = 2000;
 const SHEETS_MAX_SELECT_OPTIONS = 100;
 const SHEETS_MAX_OPTION_LABEL = 100;
+/** UI labels for col_type (VISUAL-SPEC B7: single_select is shown as Select). */
+const SHEETS_COLUMN_TYPE_LABELS = ['text' => 'Text', 'number' => 'Number', 'date' => 'Date', 'checkbox' => 'Checkbox', 'single_select' => 'Select'];
 
 // ---------------------------------------------------------------- shaping / lookup
 
@@ -493,8 +495,9 @@ function sheetsDeleteTable(int $tableId, array $data, int $userId, ?PDO $db = nu
         $db->prepare('DELETE FROM sheet_columns WHERE table_id = :t')->execute([':t' => $tableId]);
         $db->prepare('DELETE FROM sheet_tables WHERE id = :t')->execute([':t' => $tableId]);
         return $rows;
-    });
-    return ['workbook' => $out['workbook'], 'table' => $table, 'revision' => $out['revision'], 'deleted_rows' => $out['result']];
+    }, 'deleting table ' . $table['name']);
+    return ['workbook' => $out['workbook'], 'table' => $table, 'revision' => $out['revision'], 'deleted_rows' => $out['result'],
+        'revision_before' => $out['revision_before']];
 }
 
 // ---------------------------------------------------------------- columns (structural)
@@ -546,9 +549,10 @@ function sheetsCreateColumn(int $tableId, array $data, int $userId, ?PDO $db = n
                 sheetsFormulaRecompute($tableId, null, $db);
             }
             return [$colId, $fill->rowCount()];
-        });
+        }, $formula === null ? null : 'adding formula column ' . $name);
     [$colId, $backfilled] = $out['result'];
-    return ['workbook' => $out['workbook'], 'column' => sheetsRequireColumn($colId, $db), 'revision' => $out['revision'], 'backfilled_rows' => $backfilled];
+    return ['workbook' => $out['workbook'], 'column' => sheetsRequireColumn($colId, $db), 'revision' => $out['revision'], 'backfilled_rows' => $backfilled,
+        'revision_before' => $out['revision_before']];
 }
 
 /**
@@ -617,6 +621,7 @@ function sheetsUpdateColumn(int $columnId, array $data, int $userId, ?PDO $db = 
     // Formula cells are recomputed, not re-validated.
     $revalidate = $retyped && $next['formula'] === null;
     $recompute = $retyped || in_array('formula', $changed, true);
+    $risky = sheetsColumnUpdateRisk($col, $next, $changed, $db);
     $out = sheetsStructuralWrite($table['workbook_id'], $data, $userId, $db, 'Updated column "' . $next['name'] . '" in "' . $table['name'] . '"',
         function () use ($db, $col, $next, $revalidate, $recompute, $clearInvalid): int {
             if ($next['slug'] !== $col['slug'] && sheetsColumnSlugTaken($col['table_id'], $next['slug'], $col['id'], $db)) {
@@ -634,8 +639,35 @@ function sheetsUpdateColumn(int $columnId, array $data, int $userId, ?PDO $db = 
                 sheetsFormulaRecompute($col['table_id'], null, $db);
             }
             return $cleared;
-        });
-    return ['workbook' => $out['workbook'], 'column' => sheetsRequireColumn($columnId, $db), 'revision' => $out['revision'], 'cleared_cells' => $out['result'], 'changed' => $changed];
+        }, $risky);
+    return ['workbook' => $out['workbook'], 'column' => sheetsRequireColumn($columnId, $db), 'revision' => $out['revision'], 'cleared_cells' => $out['result'], 'changed' => $changed,
+        'revision_before' => $out['revision_before']];
+}
+
+/**
+ * The B5 "before" operation of a column update (VISUAL-SPEC §8.1 item 2), or null when the update is not risky: a type
+ * change ("changing Amount to Text"), a formula create/change ("changing the formula of Weighted"), or removing Select
+ * options that cells still use ("removing options from Status"). Renames, footers, moves and formula removal (which
+ * keeps the values) are not risky.
+ */
+function sheetsColumnUpdateRisk(array $col, array $next, array $changed, PDO $db): ?string
+{
+    if ($next['col_type'] !== $col['col_type']) {
+        return 'changing ' . $col['name'] . ' to ' . SHEETS_COLUMN_TYPE_LABELS[$next['col_type']];
+    }
+    if (in_array('formula', $changed, true) && $next['formula'] !== null && $next['formula'] !== $col['formula']) {
+        return 'changing the formula of ' . $col['name'];
+    }
+    $removed = array_values(array_diff(array_column($col['options'], 'label'), array_column($next['options'], 'label')));
+    if ($removed !== [] && $col['formula'] === null) {
+        $in = implode(', ', array_fill(0, count($removed), '?'));
+        $stmt = $db->prepare("SELECT COUNT(*) FROM sheet_cells WHERE column_id = ? AND value_text IN ($in)");
+        $stmt->execute([$col['id'], ...$removed]);
+        if ((int)$stmt->fetchColumn() > 0) {
+            return 'removing options from ' . $col['name'];
+        }
+    }
+    return null;
 }
 
 /** Re-normalise every non-empty cell of a column under its new definition. Returns how many cells were blanked. */
@@ -690,8 +722,8 @@ function sheetsDeleteColumn(int $columnId, array $data, int $userId, ?PDO $db = 
             $db->prepare('DELETE FROM sheet_cells WHERE column_id = :c')->execute([':c' => $columnId]);
             $db->prepare('DELETE FROM sheet_columns WHERE id = :c')->execute([':c' => $columnId]);
             sheetsFormulaRecompute($col['table_id'], null, $db); // formulas that used it now store '' ("was deleted")
-        });
-    return ['workbook' => $out['workbook'], 'column' => $col, 'revision' => $out['revision']];
+        }, 'deleting column ' . $col['name']);
+    return ['workbook' => $out['workbook'], 'column' => $col, 'revision' => $out['revision'], 'revision_before' => $out['revision_before']];
 }
 
 // ---------------------------------------------------------------- rows (row-level lock)

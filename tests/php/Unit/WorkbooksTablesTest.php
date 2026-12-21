@@ -301,12 +301,15 @@ final class WorkbooksTablesTest extends TestCase
         $this->assertSame('validation.missing_expected_version', $this->code(fn () => sheetsDeleteTable($tid, [], 1, $this->db)));
         $del = sheetsDeleteTable($tid, ['expected_version' => 6], 1, $this->db);
         $this->assertSame(2, $del['deleted_rows']);
-        $this->assertSame(7, $del['workbook']['version']);
+        // B5: the two row creates since v6 make the delete cut "Before deleting table Contacts" (v7) first.
+        $this->assertSame(7, $del['revision_before']['version']);
+        $this->assertSame('Before deleting table Contacts', $del['revision_before']['change_summary']);
+        $this->assertSame(8, $del['workbook']['version']);
         foreach (['sheet_rows', 'sheet_columns', 'sheet_cells'] as $t) {
             $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM $t WHERE " . ($t === 'sheet_cells' ? 'row_id NOT IN (SELECT id FROM sheet_rows)' : "table_id = $tid"))->fetchColumn(), $t);
         }
         $this->assertNull(sheetsGetTable($tid, $this->db));
-        $this->assertSame(7, $this->revisionCount($wb['id']));
+        $this->assertSame(8, $this->revisionCount($wb['id']));
     }
 
     // ------------------------------------------------------------ columns
@@ -385,7 +388,10 @@ final class WorkbooksTablesTest extends TestCase
         $this->assertSame(1, $out['cleared_cells']);
         $this->assertSame(['name', 'col_type', 'options'], $out['changed']);
         $this->assertSame('number', $out['column']['col_type']);
-        $this->assertSame(4, $out['workbook']['version']);
+        // B5: rows were written since v3, so the type change cut "Before changing Val to Number" (v4) first.
+        $this->assertSame('Before changing Val to Number', $out['revision_before']['change_summary']);
+        $this->assertSame(4, $out['revision_before']['version']);
+        $this->assertSame(5, $out['workbook']['version']);
         $this->assertSame('42', sheetsRequireRow($ok['id'], $this->db)['cells'][$col['id']], 'normalised (trimmed)');
         $this->assertSame(2, sheetsRequireRow($ok['id'], $this->db)['version']);
         $this->assertSame('', sheetsRequireRow($bad['id'], $this->db)['cells'][$col['id']]);
@@ -393,23 +399,23 @@ final class WorkbooksTablesTest extends TestCase
         $this->assertSame(1, sheetsRequireRow($empty['id'], $this->db)['version']);
 
         // Switch to single_select: options required; removing an in-use option is incompatible.
-        $this->assertSame('validation.invalid_options', $this->code(fn () => sheetsUpdateColumn($col['id'], ['col_type' => 'single_select', 'expected_version' => 4], 1, $this->db)));
-        $sel = sheetsUpdateColumn($col['id'], ['col_type' => 'single_select', 'options' => [['label' => '42', 'slot' => 2], ['label' => 'Other', 'slot' => 3]], 'expected_version' => 4], 1, $this->db);
+        $this->assertSame('validation.invalid_options', $this->code(fn () => sheetsUpdateColumn($col['id'], ['col_type' => 'single_select', 'expected_version' => 5], 1, $this->db)));
+        $sel = sheetsUpdateColumn($col['id'], ['col_type' => 'single_select', 'options' => [['label' => '42', 'slot' => 2], ['label' => 'Other', 'slot' => 3]], 'expected_version' => 5], 1, $this->db);
         $this->assertSame(0, $sel['cleared_cells']);
-        $this->assertSame('column.incompatible_values', $this->code(fn () => sheetsUpdateColumn($col['id'], ['options' => [['label' => 'Other', 'slot' => 3]], 'expected_version' => 5], 1, $this->db)));
-        $back = sheetsUpdateColumn($col['id'], ['col_type' => 'text', 'expected_version' => 5], 1, $this->db);
+        $this->assertSame('column.incompatible_values', $this->code(fn () => sheetsUpdateColumn($col['id'], ['options' => [['label' => 'Other', 'slot' => 3]], 'expected_version' => 6], 1, $this->db)));
+        $back = sheetsUpdateColumn($col['id'], ['col_type' => 'text', 'expected_version' => 6], 1, $this->db);
         $this->assertSame([], $back['column']['options'], 'leaving single_select drops options');
 
-        $r = sheetsUpdateColumn($col['id'], ['slug' => 'amt', 'formula' => '=1+1', 'sort_order' => 3, 'expected_version' => 6], 1, $this->db);
+        $r = sheetsUpdateColumn($col['id'], ['slug' => 'amt', 'formula' => '=1+1', 'sort_order' => 3, 'expected_version' => 7], 1, $this->db);
         $this->assertSame(['amt', '= 1 + 1', 3], [$r['column']['slug'], $r['column']['formula'], $r['column']['sort_order']]);
         $this->assertSame(['slug', 'formula', 'sort_order'], $r['changed']);
-        $this->assertNull(sheetsUpdateColumn($col['id'], ['formula' => null, 'expected_version' => 7], 1, $this->db)['column']['formula']);
-        sheetsCreateColumn($tid, ['name' => 'Other', 'expected_version' => 8], 1, $this->db);
-        $this->assertSame('column.slug_exists', $this->code(fn () => sheetsUpdateColumn($col['id'], ['slug' => 'other', 'expected_version' => 9], 1, $this->db)));
-        $this->assertSame('validation.invalid_sort_order', $this->code(fn () => sheetsUpdateColumn($col['id'], ['sort_order' => 1.5, 'expected_version' => 9], 1, $this->db)));
-        $this->assertSame('validation.no_changes', $this->code(fn () => sheetsUpdateColumn($col['id'], ['expected_version' => 9], 1, $this->db)));
+        $this->assertNull(sheetsUpdateColumn($col['id'], ['formula' => null, 'expected_version' => 8], 1, $this->db)['column']['formula']);
+        sheetsCreateColumn($tid, ['name' => 'Other', 'expected_version' => 9], 1, $this->db);
+        $this->assertSame('column.slug_exists', $this->code(fn () => sheetsUpdateColumn($col['id'], ['slug' => 'other', 'expected_version' => 10], 1, $this->db)));
+        $this->assertSame('validation.invalid_sort_order', $this->code(fn () => sheetsUpdateColumn($col['id'], ['sort_order' => 1.5, 'expected_version' => 10], 1, $this->db)));
+        $this->assertSame('validation.no_changes', $this->code(fn () => sheetsUpdateColumn($col['id'], ['expected_version' => 10], 1, $this->db)));
         $this->assertSame('validation.missing_expected_version', $this->code(fn () => sheetsUpdateColumn($col['id'], ['name' => 'x'], 1, $this->db)));
-        $this->assertSame('column.not_found', $this->code(fn () => sheetsUpdateColumn(999, ['name' => 'x', 'expected_version' => 9], 1, $this->db)));
+        $this->assertSame('column.not_found', $this->code(fn () => sheetsUpdateColumn(999, ['name' => 'x', 'expected_version' => 10], 1, $this->db)));
     }
 
     public function testDeleteColumnDeletesItsCells(): void
@@ -421,11 +427,13 @@ final class WorkbooksTablesTest extends TestCase
         $row = sheetsCreateRow($tid, ['cells' => ['a' => 'x', 'b' => 'y']], 1, $this->db);
         $this->assertSame('validation.missing_expected_version', $this->code(fn () => sheetsDeleteColumn($a['id'], [], 1, $this->db)));
         $out = sheetsDeleteColumn($a['id'], ['expected_version' => 4], 1, $this->db);
-        $this->assertSame(5, $out['workbook']['version']);
+        // B5: the row written since v4 makes the delete cut "Before deleting column A" (v5) first.
+        $this->assertSame('Before deleting column A', $out['revision_before']['change_summary']);
+        $this->assertSame(6, $out['workbook']['version']);
         $this->assertSame($a['id'], $out['column']['id']);
         $this->assertSame([$b['id'] => 'y'], sheetsRequireRow($row['id'], $this->db)['cells']);
         $this->assertSame(0, (int)$this->db->query("SELECT COUNT(*) FROM sheet_cells WHERE column_id = {$a['id']}")->fetchColumn());
-        $this->assertSame('column.not_found', $this->code(fn () => sheetsDeleteColumn($a['id'], ['expected_version' => 5], 1, $this->db)));
+        $this->assertSame('column.not_found', $this->code(fn () => sheetsDeleteColumn($a['id'], ['expected_version' => 6], 1, $this->db)));
     }
 
     // ------------------------------------------------------------ policy, helpers, error mapping

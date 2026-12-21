@@ -3,8 +3,9 @@
 // #cmdk-modal shell, the confirm modal, the toast, the auth guard and flash messages.
 // Contract: docs/VISUAL-SPEC.md §1 (routes), §2 (attributes, overlay, context, nav), §3 (geometry), §12 (Settings
 // tabs), §15 (search) and §16 (skins). Ported from Sanctum Docs' layout.php (docs* -> sheets*, --doc-* ->
-// --sheet-*, data-doc-* -> data-sheet-*). No folders, rail or drawer here: Sheets has one canvas (§3), and the
-// workbook drawer belongs to the grid slice. There is no companion bubble in this slice (P5-4 owns it).
+// --sheet-*, data-doc-* -> data-sheet-*). No folders or rail: Sheets has one canvas (§3). P5-2 adds the workbook
+// page's pieces: the single 3-tab #sheet-drawer (§10), the bottom bar's `＋ Row`, the workbook Menu-sheet items
+// (§3.2) and the proposals banner (§5.1). There is no companion bubble (P5-4 owns it).
 
 require_once __DIR__ . '/security_headers.php';
 require_once __DIR__ . '/csrf.php';
@@ -270,7 +271,9 @@ function sheetsUserLabels(array $ids, PDO $db): array
  *
  * Options: skin (forced slug), context (array, §2.3), db (PDO), query (array, defaults to $_GET),
  * show_nav (bool, default true when there is a user), body_class (string), pending (int; default from the DB),
- * back_href / back_disabled (bottom bar `‹ Back`), new_workbook (bool: the bottom bar shows `＋ New`, Home only).
+ * back_href / back_disabled (bottom bar `‹ Back`), new_workbook (bool: the bottom bar shows `＋ New`, Home only),
+ * new_row (bool: the bottom bar shows `＋ Row`, workbook page only), menu_workbook (bool: the Menu sheet starts with the
+ * workbook items), drawer (array|null: render the one #sheet-drawer, §10; keys workbook (bool), trashed (bool)).
  */
 function sheetsRenderHeader(string $pageTitle, string $page, array $user, array $options = []): void
 {
@@ -292,6 +295,9 @@ function sheetsRenderHeader(string $pageTitle, string $page, array $user, array 
         'back_href' => (string)($options['back_href'] ?? '/admin/index.php'),
         'back_disabled' => (bool)($options['back_disabled'] ?? false),
         'new_workbook' => (bool)($options['new_workbook'] ?? false),
+        'new_row' => (bool)($options['new_row'] ?? false),
+        'menu_workbook' => (bool)($options['menu_workbook'] ?? false),
+        'drawer' => is_array($options['drawer'] ?? null) ? $options['drawer'] : null,
     ];
 
     echo "<!DOCTYPE html>\n";
@@ -393,9 +399,9 @@ function sheetsRenderSettingsTabs(string $active): void
 
 /**
  * `‹ Back · ⌕ Search · ＋ New · ☰ Menu`; hidden ≥ 768px by CSS. `Back` is aria-disabled on Home. `＋ New` shows only on
- * Home, where it submits the same form as `+ New workbook` (#sheet-new-form); the grid slice labels it `Row`.
+ * Home, where it submits the same form as `+ New workbook` (#sheet-new-form); on the workbook page it is labelled `Row`.
  */
-function sheetsRenderBottomBar(int $pending, string $backHref, bool $backDisabled, bool $newWorkbook): void
+function sheetsRenderBottomBar(int $pending, string $backHref, bool $backDisabled, bool $newWorkbook, bool $newRow = false): void
 {
     $item = static fn(string $icon, string $label): string => '<span class="sheet-bb__icon" aria-hidden="true">' . $icon
         . '</span><span class="sheet-bb__label">' . $label . '</span>';
@@ -406,6 +412,9 @@ function sheetsRenderBottomBar(int $pending, string $backHref, bool $backDisable
     echo '<button type="button" data-bb="search" data-bs-toggle="modal" data-bs-target="#cmdk-modal">' . $item('⌕', 'Search') . "</button>\n";
     if ($newWorkbook) {
         echo '<button type="submit" form="sheet-new-form" data-bb="new">' . $item('＋', 'New') . "</button>\n";
+    } elseif ($newRow) {
+        // Workbook page (§3.2): appends a row and opens the record card on it (grid.js).
+        echo '<button type="button" data-bb="new" data-action="add-row">' . $item('＋', 'Row') . "</button>\n";
     }
     echo '<button type="button" data-bb="menu" data-bs-toggle="offcanvas" data-bs-target="#sheet-menu-sheet" aria-controls="sheet-menu-sheet"'
         . ' data-pending-dot="' . ($pending > 0 ? '1' : '0') . '"' . ($pending > 0 ? ' aria-label="Menu, ' . $pending . ' proposals pending"' : '') . '>'
@@ -414,13 +423,23 @@ function sheetsRenderBottomBar(int $pending, string $backHref, bool $backDisable
 }
 
 /** The Menu sheet: `Sheets · Proposals (n) · Agents · Settings` · the skin name · Sign out. */
-function sheetsRenderMenuSheet(string $page, int $pending, string $skin): void
+function sheetsRenderMenuSheet(string $page, int $pending, string $skin, bool $workbookItems = false): void
 {
     $active = sheetsNavKeyForPage($page);
     echo "<div class=\"offcanvas offcanvas-bottom sheet-menu-sheet\" tabindex=\"-1\" id=\"sheet-menu-sheet\" aria-labelledby=\"sheet-menu-sheet-title\">\n";
     echo "<div class=\"offcanvas-header\"><h2 class=\"offcanvas-title h6\" id=\"sheet-menu-sheet-title\">Menu</h2>"
         . "<button type=\"button\" class=\"btn-close\" data-bs-dismiss=\"offcanvas\" aria-label=\"Close\"></button></div>\n";
-    echo "<div class=\"offcanvas-body pt-0\">\n<ul class=\"nav flex-column\">\n";
+    echo "<div class=\"offcanvas-body pt-0\">\n";
+    if ($workbookItems) {
+        // §3.2: the workbook page's items first; then the table `▾` actions that move here below 768px (§5.11).
+        echo "<ul class=\"nav flex-column sheet-menu-workbook\">\n";
+        foreach (sheetsMenuWorkbookItems() as [$action, $label]) {
+            echo $action === '-' ? "<li><hr class=\"my-1\"></li>\n"
+                : '<li class="nav-item"><button type="button" class="nav-link" data-menu-action="' . $action . '" data-bs-dismiss="offcanvas">' . sheetsE($label) . "</button></li>\n";
+        }
+        echo "</ul>\n<hr>\n";
+    }
+    echo "<ul class=\"nav flex-column\">\n";
     foreach (sheetsNavItems() as $item) {
         $on = $item['key'] === $active;
         $badge = $item['key'] === 'proposals' ? ' ' . sheetsProposalsBadge($pending) : '';
@@ -431,6 +450,70 @@ function sheetsRenderMenuSheet(string $page, int $pending, string $skin): void
     echo '<p class="sheet-muted mb-2" data-menu-skin>Skin: <a href="/admin/settings.php?tab=appearance">' . sheetsE(sheetsSkinLabel($skin)) . "</a></p>\n";
     echo '<form method="post" action="/admin/logout.php" class="m-0">' . sheetsCsrfField()
         . "<button type=\"submit\" class=\"btn btn-outline-secondary w-100\" data-sign-out>Sign out</button></form>\n";
+    echo "</div>\n</div>\n";
+}
+
+/** Workbook Menu-sheet items (§3.2, §5.11): [action, label]; `-` is a divider. grid.js handles data-menu-action. */
+function sheetsMenuWorkbookItems(): array
+{
+    return [
+        ['filter', 'Filter & sort…'], ['hidden', 'Hidden columns…'], ['undo', 'Undo last edit'], ['redo', 'Redo'],
+        ['share', 'Share'], ['history', 'History'], ['-', ''],
+        ['table-rename', 'Rename table…'], ['table-import', 'Import CSV into this table'], ['table-export', 'Export CSV'],
+        ['table-delete', 'Delete table'],
+    ];
+}
+
+/**
+ * `#sheet-proposals-banner` (§5.1): "{n} proposal(s) for this workbook → Review", muted, linking to
+ * proposals.php?wb={id}; empty string while n = 0. The proposals page itself is P5-3.
+ */
+function sheetsProposalsBanner(int $workbookId, int $pending): string
+{
+    if ($pending < 1) {
+        return '';
+    }
+    return '<a id="sheet-proposals-banner" class="sheet-proposals-banner" href="/admin/proposals.php?wb=' . $workbookId . '">'
+        . $pending . ' ' . ($pending === 1 ? 'proposal' : 'proposals') . ' for this workbook <span aria-hidden="true">→</span> Review</a>';
+}
+
+/**
+ * The ONE shared right drawer (§10): `#sheet-drawer.offcanvas.offcanvas-end[data-drawer-tab]` with exactly three tabs,
+ * `Row · History · {SHEETS_COMPANION_NAME}`. It always overlays (no backdrop, the grid stays usable so the record card
+ * follows the selection). While SHEETS_COMPANION_ENABLED is false the third tab is aria-disabled and reads "Companion
+ * is off"; the name itself only ever comes from config. Without a workbook, Row and History are aria-disabled and the
+ * drawer opens on the companion tab.
+ *
+ * @param array{workbook?:bool, trashed?:bool} $opts
+ */
+function sheetsRenderDrawer(array $opts): void
+{
+    $hasWb = (bool)($opts['workbook'] ?? true);
+    $companionOn = SHEETS_COMPANION_ENABLED;
+    $tabs = [
+        ['row', 'Row', $hasWb],
+        ['history', 'History', $hasWb],
+        ['companion', $companionOn ? (string)SHEETS_COMPANION_NAME : 'Companion is off', $companionOn],
+    ];
+    $first = $hasWb ? 'row' : 'companion';
+    echo '<div class="offcanvas offcanvas-end sheet-drawer" id="sheet-drawer" tabindex="-1" data-bs-backdrop="false" data-bs-scroll="true"'
+        . ' data-drawer-tab="' . $first . '" aria-labelledby="sheet-drawer-title">' . "\n";
+    echo "<div class=\"offcanvas-header sheet-drawer__header\"><h2 class=\"visually-hidden\" id=\"sheet-drawer-title\">Row and history</h2>\n";
+    echo "<div class=\"sheet-drawer__tabs\" role=\"tablist\" aria-label=\"Drawer\">\n";
+    foreach ($tabs as [$key, $label, $enabled]) {
+        $on = $key === $first;
+        echo '<button type="button" class="sheet-drawer__tab" role="tab" data-tab="' . $key . '" id="sheet-drawer-tab-' . $key . '"'
+            . ' aria-controls="sheet-drawer-panel-' . $key . '" aria-selected="' . ($on ? 'true' : 'false') . '" tabindex="' . ($on ? '0' : '-1') . '"'
+            . ($enabled ? '' : ' aria-disabled="true"') . '>' . sheetsE($label) . "</button>\n";
+    }
+    echo "</div>\n<button type=\"button\" class=\"btn-close\" data-bs-dismiss=\"offcanvas\" aria-label=\"Close drawer\"></button></div>\n";
+    echo "<div class=\"offcanvas-body sheet-drawer__body\">\n";
+    echo '<section class="sheet-drawer__panel" role="tabpanel" id="sheet-drawer-panel-row" aria-labelledby="sheet-drawer-tab-row" data-panel="row"' . ($first === 'row' ? '' : ' hidden') . '>'
+        . ($hasWb ? '<p class="sheet-muted" data-card-empty>Select a row to see all of its fields.</p>' : '') . "</section>\n";
+    echo '<section class="sheet-drawer__panel" role="tabpanel" id="sheet-drawer-panel-history" aria-labelledby="sheet-drawer-tab-history" data-panel="history" hidden>'
+        . '<div data-history-list></div><div data-history-diff></div>' . "</section>\n";
+    echo '<section class="sheet-drawer__panel" role="tabpanel" id="sheet-drawer-panel-companion" aria-labelledby="sheet-drawer-tab-companion" data-panel="companion"' . ($first === 'companion' ? '' : ' hidden') . '>'
+        . '<p class="sheet-muted mb-0">' . ($companionOn ? '' : 'Companion is off.') . "</p></section>\n";
     echo "</div>\n</div>\n";
 }
 
@@ -488,7 +571,7 @@ function sheetsRenderToast(array $toasts): void
  * Close `<main>`, then render the toast, the bottom bar + Menu sheet and the #cmdk-modal shell (signed-in pages),
  * the confirm modal and the scripts (Bootstrap bundle, then assets/js/shell.js). No inline script anywhere.
  *
- * Options: chrome (bool, default true).
+ * Options: chrome (bool, default true), scripts (list of `/assets/js/<name>.js` loaded after shell.js).
  */
 function sheetsRenderFooter(array $options = []): void
 {
@@ -498,13 +581,22 @@ function sheetsRenderFooter(array $options = []): void
     echo "</main>\n";
     sheetsRenderToast(is_array($state['toasts'] ?? null) ? $state['toasts'] : []);
     if ($chrome) {
-        sheetsRenderBottomBar($pending, (string)$state['back_href'], (bool)$state['back_disabled'], (bool)$state['new_workbook']);
-        sheetsRenderMenuSheet((string)$state['page'], $pending, (string)$state['skin']);
+        sheetsRenderBottomBar($pending, (string)$state['back_href'], (bool)$state['back_disabled'], (bool)$state['new_workbook'], (bool)($state['new_row'] ?? false));
+        sheetsRenderMenuSheet((string)$state['page'], $pending, (string)$state['skin'], (bool)($state['menu_workbook'] ?? false));
         sheetsRenderCmdk();
+        if (is_array($state['drawer'] ?? null)) {
+            sheetsRenderDrawer($state['drawer']);
+        }
     }
     sheetsRenderConfirmModal();
     echo '<script src="' . SHEETS_BOOTSTRAP_JS_SRC . "\"></script>\n";
     echo '<script src="/assets/js/shell.js?v=' . SHEETS_UI_ASSET_VERSION . "\"></script>\n";
+    foreach ((array)($options['scripts'] ?? []) as $src) {
+        // Same-origin page scripts only (e.g. /assets/js/grid.js); never inline.
+        if (is_string($src) && preg_match('#^/assets/js/[a-z0-9-]+\.js$#', $src) === 1) {
+            echo '<script src="' . sheetsE($src) . '?v=' . SHEETS_UI_ASSET_VERSION . "\"></script>\n";
+        }
+    }
     echo "</body>\n</html>\n";
 }
 

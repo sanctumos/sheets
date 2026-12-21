@@ -2,7 +2,10 @@
 // Sanctum Sheets - immutable workbook revisions (full snapshot_json), explicit snapshots, restore-as-new-version.
 //
 // sheet_revisions is insert-only (a trigger aborts any UPDATE). A revision is cut on workbook create, on every
-// structural write, on snapshot-workbook and on restore. Row/cell writes do not cut revisions.
+// structural write, on snapshot-workbook and on restore. Row/cell writes do not cut revisions themselves; instead
+// (VISUAL-SPEC §8.1, follow-up B5) risky operations cut a "Before {operation}" revision first when row writes exist
+// since the latest revision (sheetsCutBeforeRisky), and editing sessions end with an "Edited {n} cells in {table}"
+// revision (sheetsEndEditSession).
 
 require_once __DIR__ . '/domain.php';
 require_once __DIR__ . '/workbooks.php';
@@ -84,6 +87,151 @@ function sheetsCutRevision(int $workbookId, string $changeSummary, int $userId, 
     return sheetsGetRevision($workbookId, $snapshot['workbook']['version'], false, $db);
 }
 
+// ---------------------------------------------------------------- B5: before-risky and session-end cuts (§8.1)
+
+/** The latest revision's snapshot (decoded), or null when the workbook has none. */
+function sheetsLatestRevisionSnapshot(int $workbookId, PDO $db): ?array
+{
+    $stmt = $db->prepare('SELECT snapshot_json FROM sheet_revisions WHERE workbook_id = :w ORDER BY version DESC LIMIT 1');
+    $stmt->execute([':w' => $workbookId]);
+    $json = $stmt->fetchColumn();
+    $snap = $json === false ? null : json_decode((string)$json, true);
+    return is_array($snap) ? $snap : null;
+}
+
+/**
+ * True when the live tables differ from the latest revision (§8.1: "row writes exist since the latest revision").
+ * Row writes never bump the workbook version but always bump a row's version (or add / remove a row), so comparing
+ * the snapshot bodies is exact; timestamps are only second-resolution and are not used.
+ */
+function sheetsRowWritesSinceRevision(int $workbookId, PDO $db, ?array $live = null): bool
+{
+    $latest = sheetsLatestRevisionSnapshot($workbookId, $db);
+    if ($latest === null) {
+        return true;
+    }
+    $live ??= sheetsBuildWorkbookSnapshot($workbookId, $db);
+    $enc = static fn(mixed $v): string => (string)json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    return $enc($latest['tables'] ?? null) !== $enc($live['tables']);
+}
+
+/**
+ * B5 / §8.1 item 2: before a risky operation, cut a revision "Before {operation}" IF row writes exist since the
+ * latest revision (otherwise the latest revision already is the "before" and nothing is cut). Runs inside the
+ * caller's transaction.
+ *
+ * $claimed = false (paste / clear / multi-row delete): the workbook version is bumped, then the revision is cut at
+ * that new version. $claimed = true (inside sheetsStructuralWrite, which already bumped the version): the revision is
+ * cut at the claimed version, then the version is bumped again so the caller's after-change revision gets its own
+ * number. 413 revision.snapshot_too_large carries the §8.2 refusal sentence: a risky operation is never performed
+ * without its revision.
+ */
+function sheetsCutBeforeRisky(int $workbookId, string $operation, int $userId, PDO $db, bool $claimed = false): ?array
+{
+    if (!$claimed) {
+        sheetsRequireWritableWorkbook($workbookId, $db);
+    }
+    $live = sheetsBuildWorkbookSnapshot($workbookId, $db);
+    if (!sheetsRowWritesSinceRevision($workbookId, $db, $live)) {
+        return null;
+    }
+    $bump = $db->prepare('UPDATE workbooks SET version = version + 1, updated_by_user_id = :u, updated_at = :n WHERE id = :id');
+    if (!$claimed) {
+        $bump->execute([':u' => $userId, ':n' => sheetsUtcNow(), ':id' => $workbookId]);
+    }
+    try {
+        $rev = sheetsCutRevision($workbookId, 'Before ' . $operation, $userId, $db);
+    } catch (SheetsValidationException $e) {
+        if ($e->errorCode !== 'revision.snapshot_too_large') {
+            throw $e; // @codeCoverageIgnore
+        }
+        throw new SheetsValidationException(
+            "This table is too big to save a version of before $operation. Export CSV first, or split the table.",
+            'revision.snapshot_too_large', $e->details, 413
+        );
+    }
+    if ($claimed) {
+        $bump->execute([':u' => $userId, ':n' => sheetsUtcNow(), ':id' => $workbookId]);
+    }
+    return $rev;
+}
+
+/**
+ * Cells that differ between two snapshots, per table name (rows matched by id; an added or removed row counts its
+ * non-empty cells). Used for the session-end summary "Edited {n} cells in {table}".
+ *
+ * @return array<string,int> table name => changed cells (tables with 0 omitted), in the new snapshot's table order
+ */
+function sheetsCountChangedCells(array $old, array $new): array
+{
+    $oldTables = [];
+    foreach (is_array($old['tables'] ?? null) ? $old['tables'] : [] as $t) {
+        $oldTables[(int)$t['id']] = $t;
+    }
+    $rowsById = static function (array $t): array {
+        $out = [];
+        foreach (is_array($t['rows'] ?? null) ? $t['rows'] : [] as $r) {
+            $out[(int)$r['id']] = array_map('strval', is_array($r['cells'] ?? null) ? $r['cells'] : []);
+        }
+        return $out;
+    };
+    $nonEmpty = static fn(array $cells): int => count(array_filter($cells, static fn(string $v): bool => $v !== ''));
+    $out = [];
+    foreach (is_array($new['tables'] ?? null) ? $new['tables'] : [] as $t) {
+        $newRows = $rowsById($t);
+        $oldRows = isset($oldTables[(int)$t['id']]) ? $rowsById($oldTables[(int)$t['id']]) : [];
+        $n = 0;
+        foreach ($newRows as $id => $cells) {
+            if (!isset($oldRows[$id])) {
+                $n += $nonEmpty($cells);
+                continue;
+            }
+            foreach ($cells + $oldRows[$id] as $colId => $_) {
+                if (($cells[$colId] ?? '') !== ($oldRows[$id][$colId] ?? '')) {
+                    $n++;
+                }
+            }
+        }
+        foreach (array_diff_key($oldRows, $newRows) as $cells) {
+            $n += $nonEmpty($cells);
+        }
+        if ($n > 0) {
+            $out[(string)$t['name']] = $n;
+        }
+    }
+    return $out;
+}
+
+/**
+ * §8.1 item 1: the session-end cut (5 minutes idle, or pagehide). When the workbook has row writes newer than its
+ * latest revision, bump the version and cut "Edited {n} cells in {table}" (or "…in {n} tables"); otherwise do
+ * nothing. Also releases the caller's own lease (the session is over). Never cuts on a trashed workbook.
+ *
+ * @return array{revision: ?array, workbook: array}
+ */
+function sheetsEndEditSession(int $workbookId, int $userId, ?PDO $db = null): array
+{
+    $db = $db ?? sheetsGetDb();
+    return sheetsTransaction($db, function () use ($db, $workbookId, $userId): array {
+        $wb = sheetsRequireWritableWorkbook($workbookId, $db);
+        if ($wb['lease']['active'] && $wb['lease']['locked_by'] === $userId) {
+            $db->prepare('UPDATE workbooks SET locked_by = NULL, lock_expires_at = NULL WHERE id = :id')->execute([':id' => $workbookId]);
+        }
+        $live = sheetsBuildWorkbookSnapshot($workbookId, $db);
+        if (!sheetsRowWritesSinceRevision($workbookId, $db, $live)) {
+            return ['revision' => null, 'workbook' => sheetsRequireWorkbook($workbookId, false, $db)];
+        }
+        $counts = sheetsCountChangedCells(sheetsLatestRevisionSnapshot($workbookId, $db) ?? [], $live);
+        $cells = array_sum($counts);
+        $where = count($counts) === 1 ? 'in ' . array_key_first($counts) : 'in ' . count($counts) . ' tables';
+        $summary = $counts === [] ? 'Edited rows' : 'Edited ' . $cells . ($cells === 1 ? ' cell ' : ' cells ') . $where;
+        $db->prepare('UPDATE workbooks SET version = version + 1, updated_by_user_id = :u, updated_at = :n WHERE id = :id')
+            ->execute([':u' => $userId, ':n' => sheetsUtcNow(), ':id' => $workbookId]);
+        $rev = sheetsCutRevision($workbookId, $summary, $userId, $db);
+        return ['revision' => $rev, 'workbook' => sheetsRequireWorkbook($workbookId, false, $db)];
+    });
+}
+
 /**
  * Newest version first, metadata only (no snapshot body).
  *
@@ -154,8 +302,8 @@ function sheetsRestoreRevision(int $workbookId, int $version, array $data, int $
     $out = sheetsStructuralWrite($workbookId, $data, $userId, $db, "Restored from version $version",
         static function (array $wb) use ($db, $snapshot): void {
             sheetsApplySnapshot($wb, $snapshot, $db);
-        });
-    return ['workbook' => $out['workbook'], 'revision' => $out['revision']];
+        }, "restoring v$version");
+    return ['workbook' => $out['workbook'], 'revision' => $out['revision'], 'revision_before' => $out['revision_before']];
 }
 
 /** True when $id is unused in $table (so a snapshot id can be re-inserted verbatim). */

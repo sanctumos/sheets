@@ -462,6 +462,7 @@ a:hover {
 
 /* ------------------------------------------------------------------ tables (folder page, trash, settings) */
 .sheet-table-wrap {
+    position: relative;
     max-width: 100%;
     overflow-x: auto;
 }
@@ -1112,5 +1113,1760 @@ body[data-sheet-mode="grid"] .sheet-companion-bubble {
     #cmdk-modal .modal-dialog {
         width: min(640px, calc(100vw - 32px));
         max-width: none;
+    }
+}
+
+/* ================================================================== Workbook grid (P5-2, VISUAL-SPEC §5, §10, §13.1)
+   Nothing animates in the grid (§16.7). Selection is never colour alone: the range fill plus the active cell's 2px
+   outline and the bold letter / row number. Chips are the only colour inside the grid. No stamps on cells, rows,
+   headers, chips or tabs. */
+#sheet-workbook.sheet-page {
+    max-width: none;
+    padding: 0.5rem clamp(8px, 2vw, 24px) 0.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.sheet-wb-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.75rem;
+    min-width: 0;
+}
+
+.sheet-wb-titlebar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+    min-width: 0;
+    flex: 1 1 18rem;
+}
+
+.sheet-wb-crumb {
+    color: var(--sheet-text-muted);
+    text-decoration: none;
+}
+
+.sheet-wb-crumb:hover {
+    text-decoration: underline;
+}
+
+.sheet-wb-crumb-sep {
+    color: var(--sheet-text-muted);
+}
+
+#sheet-workbook .sheet-workbook-title {
+    margin: 0;
+    font-size: clamp(1.1rem, 2.2vw, 1.35rem);
+    cursor: text;
+    min-width: 0;
+}
+
+.sheet-title-form {
+    flex: 1 1 12rem;
+    min-width: 0;
+    max-width: 32rem;
+}
+
+.sheet-save-state {
+    color: var(--sheet-text-muted);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+}
+
+.sheet-save-state[data-state="error"] {
+    color: var(--sheet-warn);
+    font-weight: 600;
+}
+
+.sheet-lease-line {
+    color: var(--sheet-text-secondary);
+    font-size: 0.8125rem;
+}
+
+.sheet-table-select {
+    width: auto;
+    max-width: 12rem;
+}
+
+.sheet-wb-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.sheet-icon-btn {
+    min-width: 2.25rem;
+}
+
+.sheet-proposals-banner {
+    display: block;
+    padding: 0.35rem 0.75rem;
+    background: var(--sheet-bg-soft);
+    color: var(--sheet-text-secondary);
+    border: 1px solid var(--sheet-control-border);
+    border-left: 3px solid var(--sheet-proposal-rail);
+    border-radius: var(--sheet-radius-sm);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.sheet-proposals-banner:hover {
+    color: var(--sheet-text-primary);
+    text-decoration: underline;
+}
+
+#sheet-workbook .sheet-banner {
+    margin-bottom: 0;
+}
+
+.sheet-conflict-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.5rem;
+    padding: 0.4rem 0.75rem;
+    background: var(--sheet-bg-soft);
+    color: var(--sheet-text-primary);
+    border: 1px solid var(--sheet-control-border);
+    border-left: 3px solid var(--sheet-warn);
+    border-radius: var(--sheet-radius-sm);
+    overflow-wrap: anywhere;
+}
+
+.sheet-conflict-banner[hidden] {
+    display: none;
+}
+
+.sheet-warn-glyph {
+    color: var(--sheet-warn);
+    font-weight: 700;
+}
+
+.sheet-empty-wb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 2rem 0;
+}
+
+/* ------------------------------------------------------------------ toolbar (§5.2) */
+.sheet-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: var(--sheet-toolbar-h);
+    padding: 0 0.25rem;
+    background: var(--sheet-bg-surface);
+    border: 1px solid var(--sheet-grid-line);
+    border-radius: var(--sheet-radius-sm);
+    min-width: 0;
+}
+
+.sheet-tb-btn {
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    background: transparent;
+    color: var(--sheet-text-primary);
+    border: 1px solid transparent;
+    border-radius: var(--sheet-radius-sm);
+    font-size: 1.05rem;
+    line-height: 1;
+}
+
+.sheet-tb-btn:hover:not(:disabled) {
+    border-color: var(--sheet-control-border);
+}
+
+.sheet-tb-btn:disabled {
+    color: var(--sheet-text-muted);
+    opacity: 0.6;
+}
+
+.sheet-namebox {
+    flex: none;
+    width: 72px;
+    height: 1.9rem;
+    padding: 0 0.35rem;
+    background: var(--sheet-bg-input);
+    color: var(--sheet-text-primary);
+    border: 1px solid var(--sheet-control-border);
+    border-radius: var(--sheet-radius-sm);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.8125rem;
+}
+
+.sheet-fx-label {
+    flex: none;
+    color: var(--sheet-text-muted);
+    font-style: italic;
+    font-size: 0.8125rem;
+}
+
+.sheet-fx-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.sheet-fx-input,
+.sheet-fx-output {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 1.9rem;
+    padding: 0 0.4rem;
+    background: var(--sheet-bg-input);
+    color: var(--sheet-text-primary);
+    border: 1px solid var(--sheet-control-border);
+    border-radius: var(--sheet-radius-sm);
+    font-family: var(--sheet-grid-font);
+    font-size: 0.8125rem;
+}
+
+.sheet-fx-output {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: var(--sheet-bg-soft);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.sheet-fx-output[hidden],
+.sheet-fx-input[hidden],
+.sheet-fx-edit[hidden] {
+    display: none;
+}
+
+.sheet-fx-formula {
+    font-family: var(--sheet-mono);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sheet-fx-err {
+    color: var(--sheet-warn);
+    font-weight: 600;
+}
+
+.sheet-fx-edit {
+    flex: none;
+    white-space: nowrap;
+}
+
+.sheet-tb-view {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    flex: none;
+    color: var(--sheet-text-muted);
+    white-space: nowrap;
+}
+
+.sheet-tb-view[hidden],
+.sheet-tb-view [hidden] {
+    display: none;
+}
+
+.sheet-tb-word {
+    padding: 0.2rem 0.25rem;
+    background: transparent;
+    color: var(--sheet-link);
+    border: 0;
+    font-size: 0.875rem;
+}
+
+.sheet-tb-word:hover {
+    text-decoration: underline;
+}
+
+.sheet-tb-word.sheet-danger-link {
+    color: var(--sheet-danger);
+    font-weight: 600;
+}
+
+/* Filter chips (§5.9): only while a filter is active. */
+.sheet-filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.sheet-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 100%;
+    padding: 0.05rem 0.25rem 0.05rem 0.55rem;
+    background: var(--sheet-accent-soft);
+    color: var(--sheet-text-primary);
+    border: 1px solid var(--sheet-control-border);
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+}
+
+.sheet-filter-chip__x {
+    padding: 0 0.3rem;
+    background: transparent;
+    color: var(--sheet-text-secondary);
+    border: 0;
+    line-height: 1.3;
+}
+
+/* ------------------------------------------------------------------ the grid (§5.3, §5.4, §5.15) */
+.sheet-grid-scroll {
+    position: relative;
+    overflow: auto;
+    height: max(240px, calc(100dvh - 290px));
+    background: var(--sheet-bg-surface);
+    border: 1px solid var(--sheet-grid-line);
+    border-radius: var(--sheet-radius-sm);
+    overscroll-behavior: contain;
+    min-width: 0;
+}
+
+.sheet-grid {
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    width: max-content;
+    min-width: 100%;
+    font-family: var(--sheet-grid-font);
+    font-size: var(--sheet-grid-size);
+    color: var(--sheet-text-primary);
+}
+
+.sheet-colw-gutter {
+    width: var(--sheet-gutter-w);
+}
+
+.sheet-colw {
+    width: var(--sheet-col-w);
+}
+
+.sheet-colw-add {
+    width: 44px;
+}
+
+.sheet-grid th,
+.sheet-grid td {
+    height: var(--sheet-row-h);
+    padding: 0 0.5rem;
+    border-right: 1px solid var(--sheet-grid-line);
+    border-bottom: 1px solid var(--sheet-grid-line);
+    background: var(--sheet-bg-surface);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+}
+
+.sheet-grid thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    height: var(--sheet-header-h);
+    background: var(--sheet-header-bg);
+    font-weight: 600;
+    text-align: left;
+}
+
+.sheet-grid .sheet-gutter {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    padding: 0 0.25rem;
+    background: var(--sheet-gutter-bg);
+    color: var(--sheet-text-muted);
+    text-align: center;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The first column is always frozen (§5.3). */
+.sheet-grid tr > :nth-child(2) {
+    position: sticky;
+    left: var(--sheet-gutter-w);
+    z-index: 1;
+    border-right-width: 2px;
+}
+
+.sheet-grid thead tr > :nth-child(2) {
+    z-index: 4;
+}
+
+.sheet-grid thead .sheet-corner {
+    z-index: 5;
+}
+
+.sheet-col__inner {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-width: 0;
+}
+
+.sheet-col__letter,
+.sheet-col__glyph {
+    flex: none;
+    color: var(--sheet-text-muted);
+    font-weight: 400;
+    font-size: 0.75rem;
+}
+
+.sheet-col__name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sheet-col__menu {
+    flex: none;
+    padding: 0 0.2rem;
+    background: transparent;
+    color: var(--sheet-text-muted);
+    border: 0;
+    border-radius: var(--sheet-radius-sm);
+}
+
+.sheet-col__menu:hover,
+.sheet-col__menu[aria-expanded="true"] {
+    color: var(--sheet-text-primary);
+    background: var(--sheet-range-bg);
+}
+
+.sheet-col__resize {
+    position: absolute;
+    top: 0;
+    right: -3px;
+    width: 7px;
+    height: 100%;
+    cursor: col-resize;
+    touch-action: none;
+}
+
+.sheet-grid thead th.sheet-col {
+    overflow: visible;
+}
+
+/* Active cell's column letter + row number: weight 700 on the range fill (§5.3). */
+.sheet-grid th.sheet-col[data-active] .sheet-col__letter,
+.sheet-grid th.sheet-gutter[data-active] {
+    font-weight: 700;
+    color: var(--sheet-text-primary);
+}
+
+.sheet-grid th.sheet-col[data-active] .sheet-col__letter {
+    background: var(--sheet-range-bg);
+    padding: 0 0.2rem;
+}
+
+.sheet-grid th.sheet-gutter[data-active] {
+    background: var(--sheet-range-bg);
+}
+
+.sheet-col-add {
+    text-align: center;
+    padding: 0;
+}
+
+.sheet-col-add__btn,
+.sheet-row-add__btn {
+    width: 100%;
+    height: 100%;
+    min-height: 28px;
+    background: transparent;
+    color: var(--sheet-text-muted);
+    border: 0;
+    font-size: 1.05rem;
+}
+
+.sheet-col-add__btn:hover,
+.sheet-row-add__btn:hover {
+    color: var(--sheet-text-primary);
+    background: var(--sheet-range-bg);
+}
+
+/* Cells */
+.sheet-cell {
+    cursor: cell;
+}
+
+.sheet-cell[data-col-type="number"] {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.sheet-cell[data-col-type="checkbox"] {
+    text-align: center;
+}
+
+.sheet-cell[aria-readonly="true"] {
+    color: var(--sheet-text-secondary);
+}
+
+.sheet-grid td.sheet-cell[aria-selected="true"] {
+    background: var(--sheet-range-bg);
+}
+
+.sheet-cell[data-active] {
+    outline: 2px solid var(--sheet-cell-active);
+    outline-offset: -2px;
+}
+
+.sheet-cell:focus-visible {
+    box-shadow: none;
+}
+
+.sheet-cell[data-error="1"] {
+    text-align: left;
+}
+
+.sheet-cell__err {
+    color: var(--sheet-warn);
+    font-weight: 700;
+}
+
+.sheet-cell[data-unsaved="1"],
+.sheet-row[data-conflict="1"] > td.sheet-cell {
+    outline: 2px solid var(--sheet-warn);
+    outline-offset: -2px;
+}
+
+.sheet-check {
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    vertical-align: middle;
+    accent-color: var(--sheet-accent);
+}
+
+.sheet-grid .sheet-opt {
+    font-size: 0.8125rem;
+}
+
+.sheet-gutter__n {
+    display: inline-block;
+    min-width: 1.5rem;
+}
+
+.sheet-gutter__card {
+    display: none;
+    padding: 0 0.15rem;
+    background: transparent;
+    color: var(--sheet-text-secondary);
+    border: 0;
+    line-height: 1;
+}
+
+.sheet-row:hover .sheet-gutter__card,
+.sheet-gutter[data-active] .sheet-gutter__card {
+    display: inline-block;
+}
+
+.sheet-miss {
+    display: block;
+    color: var(--sheet-text-muted);
+    font-size: 0.75rem;
+    line-height: 1;
+}
+
+.sheet-row[data-filter-miss="1"] .sheet-gutter {
+    line-height: 1.05;
+}
+
+.sheet-row[aria-selected="true"] > th.sheet-gutter {
+    background: var(--sheet-range-bg);
+    color: var(--sheet-text-primary);
+    font-weight: 700;
+}
+
+.sheet-cell-pad,
+.sheet-row-add td {
+    background: var(--sheet-bg-surface);
+}
+
+.sheet-spacer td {
+    padding: 0;
+    border: 0;
+    background: var(--sheet-bg-surface);
+}
+
+/* Inline editor (§5.4): over the cell; the cell keeps its place. */
+.sheet-cell.is-editing {
+    position: relative;
+    overflow: visible;
+    z-index: 6;
+    padding: 0;
+}
+
+.sheet-editor {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    min-width: 100%;
+}
+
+.sheet-editor__input {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    padding: 0 0.5rem;
+    background: var(--sheet-bg-input);
+    color: var(--sheet-text-primary);
+    border: 2px solid var(--sheet-cell-active);
+    border-radius: 0;
+    font: inherit;
+    text-align: inherit;
+}
+
+textarea.sheet-editor__input {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: auto;
+    min-height: 100%;
+    min-width: 16rem;
+    resize: none;
+    padding: 0.3rem 0.5rem;
+    white-space: pre-wrap;
+}
+
+.sheet-editor__input:focus {
+    outline: none;
+}
+
+.sheet-editor__cal {
+    flex: none;
+    padding: 0 0.3rem;
+    background: var(--sheet-bg-input);
+    border: 2px solid var(--sheet-cell-active);
+    border-left: 0;
+    color: var(--sheet-text-primary);
+}
+
+.sheet-editor__date {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.sheet-editor__list {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 7;
+    min-width: 100%;
+    max-width: min(20rem, calc(100vw - 32px));
+    max-height: 14rem;
+    margin: 0;
+    padding: 0.25rem;
+    overflow-y: auto;
+    list-style: none;
+    background: var(--sheet-bg-elevated);
+    border: 1px solid var(--sheet-control-border);
+    border-radius: var(--sheet-radius-sm);
+    box-shadow: var(--sheet-shadow-sm);
+    white-space: normal;
+}
+
+.sheet-editor__list[hidden] {
+    display: none;
+}
+
+.sheet-editor__list li {
+    padding: 0.2rem 0.35rem;
+    border: 1px solid transparent;
+    border-radius: var(--sheet-radius-sm);
+    cursor: pointer;
+}
+
+.sheet-editor__list li[aria-selected="true"] {
+    background: var(--sheet-range-bg);
+    border-color: var(--sheet-cell-active);
+}
+
+/* ------------------------------------------------------------------ footer (§5.10) */
+.sheet-footer {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: var(--sheet-footer-h);
+    padding: 0 0.5rem;
+    background: var(--sheet-header-bg);
+    border: 1px solid var(--sheet-grid-line);
+    border-radius: var(--sheet-radius-sm);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.8125rem;
+    overflow: hidden;
+    min-width: 0;
+}
+
+.sheet-rowcount {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    padding-right: 0.5rem;
+    background: var(--sheet-header-bg);
+    color: var(--sheet-text-muted);
+    white-space: nowrap;
+}
+
+.sheet-footer__aggs {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.sheet-footer__track {
+    position: absolute;
+    inset: 0;
+}
+
+.sheet-agg {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.3rem;
+    padding: 0 0.5rem;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.sheet-agg__label {
+    color: var(--sheet-text-muted);
+}
+
+.sheet-agg__value {
+    color: var(--sheet-text-primary);
+    font-weight: 600;
+}
+
+.sheet-agg__err {
+    color: var(--sheet-warn);
+}
+
+/* ------------------------------------------------------------------ table tabs (§5.11) */
+.sheet-tabs {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    min-height: var(--sheet-tabs-h);
+    background: var(--sheet-gutter-bg);
+    border: 1px solid var(--sheet-grid-line);
+    border-radius: var(--sheet-radius-sm);
+    overflow-x: auto;
+    min-width: 0;
+}
+
+.sheet-tab-wrap {
+    display: flex;
+    align-items: center;
+    flex: none;
+    border-right: 1px solid var(--sheet-grid-line);
+    border-top: 3px solid transparent;
+}
+
+.sheet-tab-wrap.is-active {
+    background: var(--sheet-bg-surface);
+    border-top-color: var(--sheet-accent);
+}
+
+.sheet-tab {
+    padding: 0.35rem 0.25rem 0.35rem 0.75rem;
+    color: var(--sheet-text-muted);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.sheet-tab[aria-selected="true"] {
+    color: var(--sheet-text-primary);
+    font-weight: 600;
+}
+
+.sheet-tab:hover {
+    color: var(--sheet-text-primary);
+}
+
+.sheet-tab__menu {
+    padding: 0 0.5rem 0 0.15rem;
+    background: transparent;
+    color: var(--sheet-text-muted);
+    border: 0;
+    opacity: 0;
+}
+
+.sheet-tab-wrap:hover .sheet-tab__menu,
+.sheet-tab-wrap.is-active .sheet-tab__menu,
+.sheet-tab__menu:focus-visible,
+.sheet-tab__menu[aria-expanded="true"] {
+    opacity: 1;
+}
+
+.sheet-tab-add {
+    flex: none;
+    padding: 0 0.85rem;
+    background: transparent;
+    color: var(--sheet-text-muted);
+    border: 0;
+    font-size: 1.05rem;
+}
+
+.sheet-tab-add:hover {
+    color: var(--sheet-text-primary);
+}
+
+/* ------------------------------------------------------------------ popovers + menus (§5.3, §5.7–§5.9) */
+.sheet-popover {
+    position: fixed;
+    z-index: 1060;
+    width: min(360px, calc(100vw - 16px));
+    max-height: min(70vh, 560px);
+    overflow-y: auto;
+    padding: 0.5rem;
+    background: var(--sheet-bg-elevated);
+    color: var(--sheet-text-primary);
+    border: 1px solid var(--sheet-control-border);
+    border-radius: var(--sheet-radius-sm);
+    box-shadow: var(--sheet-shadow-md);
+    overflow-wrap: anywhere;
+}
+
+.sheet-popover[hidden] {
+    display: none;
+}
+
+/* Below 768px every popover is a bottom sheet. */
+.sheet-popover.is-sheet {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    width: 100%;
+    max-height: 80dvh;
+    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+}
+
+.sheet-menu {
+    display: flex;
+    flex-direction: column;
+}
+
+.sheet-menu__item {
+    display: block;
+    width: 100%;
+    padding: 0.4rem 0.6rem;
+    background: transparent;
+    color: var(--sheet-text-primary);
+    border: 1px solid transparent;
+    border-radius: var(--sheet-radius-sm);
+    text-align: left;
+}
+
+.sheet-menu__item:hover:not(:disabled),
+.sheet-menu__item:focus-visible {
+    background: var(--sheet-range-bg);
+    border-color: var(--sheet-cell-active);
+}
+
+.sheet-menu__item:disabled {
+    color: var(--sheet-text-muted);
+}
+
+.sheet-menu__item.sheet-danger-link {
+    color: var(--sheet-danger);
+}
+
+.sheet-menu__sep {
+    margin: 0.3rem 0;
+    border-color: var(--sheet-border-strong);
+    opacity: 1;
+}
+
+.sheet-pop {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin: 0;
+}
+
+.sheet-pop__title {
+    font-size: 1rem;
+    font-weight: 700;
+    margin: 0 0 0.25rem;
+}
+
+.sheet-pop__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.sheet-pop__foot > :only-child {
+    margin-left: auto;
+}
+
+.sheet-pop-error,
+.sheet-formula-msg {
+    margin: 0;
+    color: var(--sheet-warn);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.sheet-pop-error[hidden],
+.sheet-formula-msg[hidden] {
+    display: none;
+}
+
+.sheet-seg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.sheet-col-formula summary {
+    color: var(--sheet-link);
+    cursor: pointer;
+    margin: 0.35rem 0;
+}
+
+.sheet-formula-wrap {
+    position: relative;
+}
+
+.sheet-formula-input {
+    font-family: var(--sheet-mono);
+}
+
+.sheet-formula-hint {
+    margin: 0.25rem 0 0;
+    color: var(--sheet-text-muted);
+    font-size: 0.8125rem;
+    white-space: pre-wrap;
+}
+
+.sheet-options-edit__row {
+    display: flex;
+    gap: 0.4rem;
+}
+
+.sheet-options-edit__row textarea {
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.5;
+}
+
+.sheet-options-edit__swatches {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding-top: 0.3rem;
+}
+
+.sheet-swatch {
+    --sheet-opt-c: var(--sheet-opt-1);
+    display: block;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0.1rem 0;
+    padding: 0;
+    background: color-mix(in srgb, var(--sheet-opt-c) var(--sheet-opt-fill-pct), var(--sheet-bg-surface));
+    border: 1px solid var(--sheet-opt-c);
+    border-radius: 50%;
+}
+
+.sheet-swatch[data-slot="2"] { --sheet-opt-c: var(--sheet-opt-2); }
+.sheet-swatch[data-slot="3"] { --sheet-opt-c: var(--sheet-opt-3); }
+.sheet-swatch[data-slot="4"] { --sheet-opt-c: var(--sheet-opt-4); }
+.sheet-swatch[data-slot="5"] { --sheet-opt-c: var(--sheet-opt-5); }
+.sheet-swatch[data-slot="6"] { --sheet-opt-c: var(--sheet-opt-6); }
+
+.sheet-dryrun {
+    margin: 0.25rem 0 0;
+    font-size: 0.8125rem;
+}
+
+.sheet-dryrun[hidden] {
+    display: none;
+}
+
+.sheet-filter-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.sheet-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    margin: 0;
+    padding: 0 0 0.4rem;
+    border-bottom: 1px solid var(--sheet-border-subtle);
+    min-width: 0;
+}
+
+.sheet-filter-row__name {
+    float: none;
+    width: 100%;
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.sheet-filter-op {
+    width: auto;
+    flex: none;
+}
+
+.sheet-filter-row input.form-control {
+    flex: 1 1 7rem;
+    width: auto;
+    min-width: 0;
+}
+
+.sheet-filter-row input[hidden] {
+    display: none;
+}
+
+.sheet-filter-any,
+.sheet-chip-radios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.6rem;
+}
+
+.sheet-chip-radio {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 100%;
+}
+
+/* ------------------------------------------------------------------ the shared drawer (§10) + record card (§5.12) */
+.sheet-drawer {
+    --bs-offcanvas-width: min(var(--sheet-drawer-w), 100vw);
+    --bs-offcanvas-height: 100dvh;
+    background: var(--sheet-bg-elevated);
+    color: var(--sheet-text-primary);
+    box-shadow: var(--sheet-shadow-md);
+}
+
+.sheet-drawer.offcanvas-end {
+    border-left: 2px solid var(--sheet-border-strong);
+}
+
+.sheet-drawer.offcanvas-bottom {
+    border-top: 2px solid var(--sheet-border-strong);
+}
+
+.sheet-drawer__header {
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem 0;
+    border-bottom: 1px solid var(--sheet-border-strong);
+}
+
+.sheet-drawer__tabs {
+    display: flex;
+    gap: 0.25rem;
+    min-width: 0;
+    overflow-x: auto;
+}
+
+.sheet-drawer__tab {
+    padding: 0.45rem 0.6rem;
+    background: transparent;
+    color: var(--sheet-text-muted);
+    border: 0;
+    border-bottom: 3px solid transparent;
+    white-space: nowrap;
+}
+
+.sheet-drawer__tab[aria-selected="true"] {
+    color: var(--sheet-text-primary);
+    font-weight: 700;
+    border-bottom-color: var(--sheet-accent);
+}
+
+.sheet-drawer__tab[aria-disabled="true"] {
+    color: var(--sheet-text-muted);
+    cursor: not-allowed;
+    font-style: italic;
+}
+
+.sheet-drawer__body {
+    padding: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+.sheet-drawer__panel[hidden] {
+    display: none;
+}
+
+.sheet-row-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.sheet-row-card__name {
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin: 0;
+}
+
+.sheet-row-card__field .form-label {
+    margin-bottom: 0.15rem;
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+
+.sheet-row-card__hidden {
+    font-weight: 400;
+    font-size: 0.75rem;
+}
+
+.sheet-row-card__ro {
+    display: block;
+    padding: 0.25rem 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.sheet-row-card__formula {
+    margin: 0;
+    font-family: var(--sheet-mono);
+    font-size: 0.75rem;
+}
+
+.sheet-row-card__field .invalid-feedback {
+    color: var(--sheet-warn);
+}
+
+.sheet-row-card__field .is-invalid ~ .invalid-feedback,
+.sheet-row-card__field .is-invalid + .invalid-feedback {
+    display: block;
+}
+
+.sheet-row-card__foot {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--sheet-border-subtle);
+}
+
+/* ------------------------------------------------------------------ Share modal (§13.1) */
+.sheet-share-facts {
+    padding-left: 1.25rem;
+    margin-bottom: 1rem;
+}
+
+.sheet-share-facts li {
+    margin-bottom: 0.35rem;
+}
+
+.sheet-share-expiry {
+    margin-bottom: 0.75rem;
+}
+
+.sheet-share-expiry__legend {
+    float: none;
+    font-size: 0.875rem;
+    font-weight: 600;
+    margin-bottom: 0.3rem;
+}
+
+.sheet-share-url-row {
+    display: flex;
+    gap: 0.4rem;
+    min-width: 0;
+}
+
+.sheet-share-url-row input {
+    min-width: 0;
+}
+
+.sheet-share-confirm {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.sheet-share-confirm[hidden],
+.sheet-share-error[hidden] {
+    display: none;
+}
+
+.sheet-share-error {
+    margin: 0.75rem 0 0;
+    color: var(--sheet-danger);
+}
+
+.cmdk-scope {
+    margin-bottom: 0.4rem;
+}
+
+.cmdk-scope .btn[aria-pressed="true"] {
+    background: var(--sheet-range-bg);
+    border-color: var(--sheet-cell-active);
+    color: var(--sheet-text-primary);
+    font-weight: 700;
+}
+
+.cmdk-option__snippet {
+    color: var(--sheet-text-secondary);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* < 768px: Table ▾ replaces the tabs; no name box / fx bar / undo buttons (Menu has them); cells are not edited
+   inline (the record card is the editor, §3.2). */
+@media (max-width: 767.98px) {
+    .sheet-tabs,
+    .sheet-tb-btn,
+    .sheet-namebox,
+    .sheet-fx-label,
+    .sheet-fx-wrap,
+    #sheet-add-row,
+    .sheet-wb-crumb,
+    .sheet-wb-crumb-sep {
+        display: none;
+    }
+
+    .sheet-toolbar {
+        justify-content: flex-end;
+    }
+
+    .sheet-grid-scroll {
+        height: max(240px, calc(100dvh - 300px));
+    }
+
+    #sheet-workbook .sheet-workbook-title {
+        font-size: 1.05rem;
+    }
+}
+
+@media (min-width: 768px) {
+    .sheet-table-select {
+        display: none;
+    }
+}
+
+/* ------------------------------------------------------------------ CSV import screen (VISUAL-SPEC §7.1–7.3, §3.1)
+ * Tokens only (--sheet-*, --bs-*). The preview is one of the §3.1 wide boxes: it scrolls inside itself, so the page
+ * never overflows horizontally at 390×844 or 1280×800. Every flex/grid child sets min-width: 0. */
+.sheet-import,
+.sheet-import__form,
+.sheet-import__form > * {
+    min-width: 0;
+}
+
+.sheet-import__header {
+    flex-wrap: wrap;
+}
+
+.sheet-import__actions {
+    flex-wrap: wrap;
+}
+
+.sheet-import__actions > * {
+    min-width: 0;
+}
+
+/* File picker + drop target */
+.sheet-import-drop {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem;
+    border: 1px dashed var(--sheet-control-border);
+    border-radius: var(--sheet-radius);
+    background: var(--sheet-bg-surface);
+    color: var(--sheet-text-secondary);
+    cursor: pointer;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.sheet-import-drop > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.sheet-import-drop[data-drag="1"] {
+    border-style: solid;
+    border-color: var(--sheet-cell-active);
+    background: var(--sheet-range-bg);
+}
+
+.sheet-import-drop:focus-within {
+    box-shadow: var(--sheet-focus-ring);
+}
+
+.sheet-import__filename {
+    margin: 0.5rem 0 0;
+    font-weight: 600;
+    color: var(--sheet-text-primary);
+    overflow-wrap: anywhere;
+}
+
+/* Delimiter · Encoding · First row · Title / Table name */
+.sheet-import-opts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem 1rem;
+    margin-top: 1rem;
+}
+
+.sheet-import-opt {
+    flex: 0 1 12rem;
+    min-width: 0;
+}
+
+.sheet-import-opt--wide {
+    flex: 1 1 16rem;
+}
+
+.sheet-import-opt--check {
+    flex: 0 1 auto;
+    padding-bottom: 0.4rem;
+}
+
+.sheet-import-opt .form-label {
+    margin-bottom: 0.25rem;
+    font-size: 0.875rem;
+    color: var(--sheet-text-secondary);
+}
+
+.sheet-import-opt__note {
+    margin: 0.25rem 0 0;
+    font-size: 0.8125rem;
+    color: var(--sheet-text-muted);
+}
+
+/* `Dates are: Month first | Day first` — one question for the whole file */
+.sheet-import-dates {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--sheet-border-strong);
+    border-left: 3px solid var(--sheet-warn);
+    border-radius: var(--sheet-radius-sm);
+    background: var(--sheet-bg-surface);
+    min-width: 0;
+}
+
+.sheet-import-dates[hidden] {
+    display: none;
+}
+
+.sheet-import-dates > * {
+    min-width: 0;
+}
+
+.sheet-import-dates__legend {
+    float: none;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--sheet-text-primary);
+}
+
+.sheet-import__summary {
+    margin: 0 0 0.5rem;
+    font-size: 0.875rem;
+    color: var(--sheet-text-muted);
+}
+
+.sheet-import__summary:empty {
+    display: none;
+}
+
+/* Preview: the first 20 rows, scrolling inside its own box (§3.1 rule 2) */
+.sheet-import-preview {
+    /* Containing block for the mapper's .visually-hidden labels (position: absolute), so they scroll and clip with
+       the box instead of widening the page. */
+    position: relative;
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--sheet-grid-line);
+    border-radius: var(--sheet-radius-sm);
+    background: var(--sheet-bg-surface);
+}
+
+.sheet-import-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    font-family: var(--sheet-grid-font);
+    font-size: var(--sheet-grid-size);
+    color: var(--sheet-text-primary);
+}
+
+.sheet-import-table th,
+.sheet-import-table td {
+    min-width: var(--sheet-col-w);
+    max-width: 480px;
+    border-right: 1px solid var(--sheet-grid-line);
+    border-bottom: 1px solid var(--sheet-grid-line);
+}
+
+.sheet-import-table th:last-child,
+.sheet-import-table td:last-child {
+    border-right: 0;
+}
+
+.sheet-import-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.sheet-import-th {
+    vertical-align: top;
+    padding: 0.5rem;
+    background: var(--sheet-header-bg);
+    font-weight: 400;
+    text-align: left;
+}
+
+.sheet-import-table td {
+    padding: 0 0.5rem;
+    line-height: calc(var(--sheet-row-h) - 2px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sheet-import-table td[data-skip="1"] {
+    color: var(--sheet-text-muted);
+    background: var(--sheet-bg-soft);
+}
+
+/* Column mapper above each column */
+.sheet-import-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    min-width: 0;
+}
+
+.sheet-import-col > * {
+    min-width: 0;
+}
+
+.sheet-import-col__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.5rem;
+}
+
+.sheet-import-col__row > * {
+    min-width: 0;
+}
+
+.sheet-import-col__type {
+    flex: 1 1 6rem;
+}
+
+.sheet-import-col__skip {
+    margin: 0;
+    white-space: nowrap;
+}
+
+.sheet-import-col__fixed {
+    margin: 0;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sheet-import-col__fixed-type {
+    color: var(--sheet-text-secondary);
+}
+
+.sheet-import-col__issue {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--sheet-warn);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.sheet-import-th[data-skip="1"] .sheet-import-col__fixed,
+.sheet-import-th[data-skip="1"] .sheet-import-col__name {
+    color: var(--sheet-text-muted);
+}
+
+#sheet-import-submit:disabled {
+    cursor: not-allowed;
+}
+
+/* ------------------------------------------------------------------ History (VISUAL-SPEC §8.3, §8.4, §16.5, §16.7)
+   The revisions table and table.sheet-diff are the only wide boxes here: each scrolls inside itself (§3.1).
+   Diff colours come only from --sheet-diff-* (never --sheet-accent). No stamps/shadows on rows or cells, no
+   uppercase, no animation, no word-level highlighting. */
+
+.sheet-history,
+.sheet-history-diff,
+.sheet-history .page-header > div {
+    min-width: 0;
+}
+
+.sheet-history-table-wrap,
+.sheet-diff-wrap {
+    /* positioned, so the visually-hidden (absolute) before/after labels stay inside the scroll box */
+    position: relative;
+    max-width: 100%;
+    overflow-x: auto;
+    min-width: 0;
+}
+
+/* Revisions table (#, Who, When, Summary, Current + A/B radios) */
+.sheet-history-table {
+    min-width: 560px;
+}
+
+.sheet-history-table .sheet-history-col-pick {
+    width: 2.5rem;
+    text-align: center;
+}
+
+.sheet-history-table .sheet-history-col-v {
+    width: 4rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.sheet-history-table .sheet-history-col-who {
+    width: 9rem;
+}
+
+.sheet-history-table .sheet-history-col-when {
+    width: 7rem;
+    white-space: nowrap;
+}
+
+.sheet-history-table .sheet-history-col-current {
+    width: 6rem;
+}
+
+.sheet-history-table .sheet-history-col-summary {
+    overflow-wrap: anywhere;
+}
+
+.sheet-badge-current {
+    background: var(--sheet-bg-soft);
+    color: var(--sheet-text-primary);
+    border: 1px solid var(--sheet-control-border);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.sheet-history-pick-actions,
+.sheet-history-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-top: 0.75rem;
+    min-width: 0;
+}
+
+.sheet-history-restore {
+    margin: 0;
+}
+
+/* Drawer History tab list (fragment=list) */
+.sheet-history-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+.sheet-history-item + .sheet-history-item {
+    border-top: 1px solid var(--sheet-border-subtle);
+}
+
+.sheet-history-item__link {
+    display: block;
+    padding: 0.5rem 0.25rem;
+    color: var(--sheet-text-primary);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+
+.sheet-history-item__link:hover,
+.sheet-history-item__link[aria-pressed="true"] {
+    background: var(--sheet-bg-soft);
+}
+
+.sheet-history-item__meta {
+    font-variant-numeric: tabular-nums;
+}
+
+.sheet-history-item__summary {
+    display: block;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+/* Summary line + Full diff */
+.sheet-diff-summary {
+    margin: 0 0 0.5rem;
+    color: var(--sheet-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.sheet-diff-full {
+    color: var(--sheet-link);
+    white-space: nowrap;
+}
+
+/* table.sheet-diff (§2.5 "Cell diff", §8.4 colour table) */
+.sheet-diff {
+    width: 100%;
+    min-width: 560px;
+    margin-bottom: 0;
+    table-layout: fixed;
+    font-family: var(--sheet-grid-font);
+    font-size: var(--sheet-grid-size);
+    color: var(--sheet-text-primary);
+    border-collapse: separate;
+    border-spacing: 0;
+    --bs-table-bg: var(--sheet-bg-surface);
+    --bs-table-color: var(--sheet-text-primary);
+    --bs-table-border-color: var(--sheet-grid-line);
+}
+
+.sheet-diff th,
+.sheet-diff td {
+    padding: 0.25rem 0.5rem;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    border-bottom: 1px solid var(--sheet-grid-line);
+    box-shadow: none;
+}
+
+.sheet-diff thead th {
+    background: var(--sheet-header-bg);
+    color: var(--sheet-text-secondary);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.sheet-diff__table {
+    width: 18%;
+    color: var(--sheet-text-muted);
+}
+
+.sheet-diff__rowname {
+    width: 20%;
+}
+
+.sheet-diff__col {
+    width: 18%;
+}
+
+.sheet-diff__group > th {
+    background: var(--sheet-bg-soft);
+    color: var(--sheet-text-primary);
+    font-weight: 700;
+}
+
+/* Full view: sticky group headers inside the diff's own scroll box. */
+.sheet-diff-wrap--full {
+    max-height: 70vh;
+    overflow-y: auto;
+}
+
+.sheet-diff-wrap--full .sheet-diff__group > th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+.sheet-diff__what,
+.sheet-diff__empty {
+    color: var(--sheet-text-muted);
+    font-style: italic;
+}
+
+.sheet-diff__row[data-op="add"] .sheet-diff__add,
+.sheet-diff__row[data-op="chg"] .sheet-diff__add {
+    background: var(--sheet-diff-add-bg);
+    color: var(--sheet-diff-add-fg);
+}
+
+.sheet-diff__row[data-op="del"] .sheet-diff__del,
+.sheet-diff__row[data-op="chg"] .sheet-diff__del {
+    background: var(--sheet-diff-del-bg);
+    color: var(--sheet-diff-del-fg);
+}
+
+.sheet-diff__row[data-op="add"] .sheet-diff__empty,
+.sheet-diff__row[data-op="chg"] .sheet-diff__add .sheet-diff__empty {
+    color: var(--sheet-diff-add-fg);
+}
+
+.sheet-diff__row[data-op="del"] .sheet-diff__empty,
+.sheet-diff__row[data-op="chg"] .sheet-diff__del .sheet-diff__empty {
+    color: var(--sheet-diff-del-fg);
+}
+
+/* 3px rail for added/removed lines; none for changed values. */
+.sheet-diff__row[data-op="add"] > td:first-child {
+    border-left: 3px solid var(--sheet-diff-add-fg);
+}
+
+.sheet-diff__row[data-op="del"] > td:first-child {
+    border-left: 3px solid var(--sheet-diff-del-fg);
+}
+
+.sheet-diff__glyph {
+    font-weight: 700;
+}
+
+@media (max-width: 767.98px) {
+    .sheet-diff,
+    .sheet-history-table {
+        min-width: 480px;
     }
 }

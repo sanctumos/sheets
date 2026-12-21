@@ -134,12 +134,16 @@ function sheetsWorkbookConflict(int $id, int $expected, PDO $db): SheetsConflict
  * workbook version. The version bump is the first statement so SQLite takes the write lock before anything is
  * read. After $fn runs, a revision with the full snapshot is cut and the workbook's FTS rows are rebuilt.
  *
- * @return array{workbook: array, result: mixed, revision: array}
+ * $beforeOperation (B5, VISUAL-SPEC §8.1 item 2) marks a risky write ("deleting column Notes"): when row writes
+ * exist since the latest revision, a "Before {operation}" revision of the pre-change state is cut first, in the same
+ * transaction (see sheetsCutBeforeRisky), and returned as revision_before.
+ *
+ * @return array{workbook: array, result: mixed, revision: array, revision_before: ?array}
  */
-function sheetsStructuralWrite(int $workbookId, array $data, int $userId, PDO $db, string $summary, callable $fn): array
+function sheetsStructuralWrite(int $workbookId, array $data, int $userId, PDO $db, string $summary, callable $fn, ?string $beforeOperation = null): array
 {
     $expected = sheetsExpectedVersion($data);
-    return sheetsTransaction($db, function () use ($workbookId, $expected, $userId, $db, $summary, $fn): array {
+    return sheetsTransaction($db, function () use ($workbookId, $expected, $userId, $db, $summary, $fn, $beforeOperation): array {
         $stmt = $db->prepare(
             'UPDATE workbooks SET version = version + 1, updated_by_user_id = :u, updated_at = :n
              WHERE id = :id AND version = :v AND trashed_at IS NULL'
@@ -149,12 +153,13 @@ function sheetsStructuralWrite(int $workbookId, array $data, int $userId, PDO $d
             sheetsRequireWritableWorkbook($workbookId, $db);
             throw sheetsWorkbookConflict($workbookId, $expected, $db);
         }
+        $before = $beforeOperation === null ? null : sheetsCutBeforeRisky($workbookId, $beforeOperation, $userId, $db, true);
         $result = $fn(sheetsRequireWorkbook($workbookId, false, $db));
         $revision = sheetsCutRevision($workbookId, $summary, $userId, $db);
         sheetsFtsSyncWorkbook($workbookId, $db);
         $wb = sheetsRequireWorkbook($workbookId, false, $db);
         sheetsEmitWorkbookEvent($db, 'workbook.updated', $wb, $userId, ['change_summary' => $revision['change_summary']]);
-        return ['workbook' => $wb, 'result' => $result, 'revision' => $revision];
+        return ['workbook' => $wb, 'result' => $result, 'revision' => $revision, 'revision_before' => $before];
     });
 }
 

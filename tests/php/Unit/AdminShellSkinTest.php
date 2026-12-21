@@ -641,18 +641,28 @@ final class AdminShellSkinTest extends TestCase
             $ctx = $this->contextFrom($html);
             $this->assertSame(self::CONTEXT_KEYS, array_keys($ctx), $file);
             $this->assertSame($page, $ctx['page'], $file);
-            $this->assertStringNotContainsString('id="sheet-grid"', $html, 'no grid in P5-1');
+            if ($page === 'workbook') {
+                $this->assertStringContainsString('id="sheet-grid"', $html, 'the P5-2 grid lives on the workbook page only');
+            } else {
+                $this->assertStringNotContainsString('id="sheet-grid"', $html, 'no grid off the workbook page');
+            }
             $this->assertStringNotContainsString('class="sheet-proposal', $html, 'no proposal cards in P5-1');
         }
         [$html] = $this->page('admin/workbook.php', 'GET', ['id' => $wbId]);
-        $this->assertSame(['page' => 'workbook', 'workbook_id' => $wbId, 'workbook_version' => 1, 'table_id' => $made['table']['id'], 'row_id' => null,
-            'column_id' => null, 'filter_active' => false, 'focused_proposal_id' => null], $this->contextFrom($html));
+        // P5-2: A1 (first row, first column) is selected on load, so the context names its row and column.
+        $firstRow = $this->db->query('SELECT id FROM sheet_rows WHERE table_id = ' . (int)$made['table']['id'] . ' ORDER BY sort_order, id LIMIT 1')->fetchColumn();
+        $firstCol = $this->db->query('SELECT id FROM sheet_columns WHERE table_id = ' . (int)$made['table']['id'] . ' ORDER BY sort_order, id LIMIT 1')->fetchColumn();
+        $this->assertSame(['page' => 'workbook', 'workbook_id' => $wbId, 'workbook_version' => 1, 'table_id' => $made['table']['id'],
+            'row_id' => $firstRow === false ? null : (int)$firstRow, 'column_id' => $firstRow === false || $firstCol === false ? null : (int)$firstCol,
+            'filter_active' => false, 'focused_proposal_id' => null], $this->contextFrom($html));
         $this->assertStringContainsString('<section id="sheet-workbook" class="sheet-page" data-workbook-id="' . $wbId . '" data-version="1">', $html);
         $this->assertStringContainsString('<h1 id="sheet-title" class="sheet-workbook-title">Untitled workbook</h1>', $html);
         $this->assertStringNotContainsString('sheet-trash-banner', $html);
-        $this->assertStringNotContainsString('data-bb="new"', $html, '＋ is hidden off Home');
+        // §3.2: on the workbook page ＋ is labelled `Row` (appends a row and opens the record card).
+        $this->assertMatchesRegularExpression('#<button type="button" data-bb="new" data-action="add-row">.*?Row</span></button>#s', $html);
         $this->assertStringContainsString('<a data-bb="back" href="/admin/index.php">', $html);
         [$html] = $this->page('admin/history.php', 'GET', ['wb' => $wbId]);
+        $this->assertStringNotContainsString('data-bb="new"', $html, '＋ is hidden off Home and the workbook page');
         $this->assertSame($wbId, $this->contextFrom($html)['workbook_id']);
         [$html] = $this->page('admin/proposals.php');
         $this->assertStringContainsString('No proposals are waiting.', $html);

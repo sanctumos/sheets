@@ -3,7 +3,9 @@
  * - #cmdk-modal (§15): ⌘/Ctrl+K anywhere (including inputs), the `Search ⌘K` button and the mobile ⌕. Workbook-title hits
  *   from GET /api/search.php (debounced 120ms, trashed excluded server-side), then the three actions
  *   `New workbook "{query}"` · `Import CSV` · `Go to Proposals`. ↑/↓ move, Enter opens, ⌘/Ctrl+Enter creates.
- *   listbox/option ARIA with aria-activedescendant. Row hits that jump into a cell belong to the grid slice;
+ *   listbox/option ARIA with aria-activedescendant. Row hits (`{workbook} / {table}`, first-column value, snippet)
+ *   open the workbook with that row's matching cell selected (in place when it is the current workbook, via
+ *   window.SheetsGrid.jumpToRow). On the workbook page a `This workbook | All sheets` chip scopes the search;
  * - the Proposals badge + Menu dot, polled every 60s (§2.4): hidden at 0, never "0";
  * - single-key shortcuts (§17), ignored while typing or while an overlay is open: `N` new workbook (Home),
  *   `G` then `S` Sheets, `G` then `P` Proposals;
@@ -110,9 +112,39 @@
     if (options[active].scrollIntoView) { options[active].scrollIntoView({ block: 'nearest' }); }
   }
 
-  function render(q, workbooks) {
+  // `This workbook | All sheets` (§15): only on the workbook page, default `This workbook`.
+  var scope = 'workbook';
+  function hereWorkbook() { var c = window.SheetsShell.context(); return c && c.workbook_id ? c.workbook_id : null; }
+  function scopeChip() {
+    if (!cmdk || !hereWorkbook() || document.getElementById('cmdk-scope')) { return; }
+    var chip = document.createElement('div');
+    chip.id = 'cmdk-scope';
+    chip.className = 'btn-group btn-group-sm cmdk-scope';
+    chip.setAttribute('role', 'group');
+    chip.setAttribute('aria-label', 'Search scope');
+    [['workbook', 'This workbook'], ['all', 'All sheets']].forEach(function (s) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn btn-outline-secondary';
+      b.setAttribute('data-scope', s[0]);
+      b.setAttribute('aria-pressed', s[0] === scope ? 'true' : 'false');
+      b.textContent = s[1];
+      b.addEventListener('click', function () {
+        scope = s[0];
+        chip.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        input.focus();
+        run();
+      });
+      chip.appendChild(b);
+    });
+    var hint = document.getElementById('cmdk-hint');
+    if (hint && hint.parentNode) { hint.parentNode.insertBefore(chip, list); } else { list.parentNode.insertBefore(chip, list); }
+  }
+
+  function render(q, workbooks, rows) {
     list.textContent = '';
     options = [];
+    rows = rows || [];
     if (q && workbooks.length) {
       group('Workbooks');
       workbooks.forEach(function (w) {
@@ -122,10 +154,23 @@
           + '<span class="cmdk-option__meta">' + n + (n === 1 ? ' table' : ' tables') + ' · updated ' + escapeHtml(ago(w.updated_at)) + '</span>',
           { 'data-workbook-id': String(w.workbook_id), 'data-href': '/admin/workbook.php?id=' + w.workbook_id });
       });
-    } else if (q) {
+    }
+    if (q && rows.length) {
+      group('Rows');
+      rows.forEach(function (r) {
+        var name = String(r.first_column_value || '').replace(/\s+/g, ' ');
+        // snippet is server-escaped with <mark> only (snippet_format html).
+        option('<span class="cmdk-option__meta">' + escapeHtml(r.workbook_title) + ' / ' + escapeHtml(r.table_name) + '</span>'
+          + '<span class="cmdk-option__title">' + (name === '' ? '<span class="sheet-muted">(blank)</span>' : escapeHtml(name)) + '</span>'
+          + '<span class="cmdk-option__snippet">' + (r.snippet_format === 'html' ? r.snippet : escapeHtml(r.snippet || '')) + '</span>',
+          { 'data-row-id': String(r.row_id), 'data-table-id': String(r.table_id), 'data-workbook-id': String(r.workbook_id), 'data-column-id': r.column ? String(r.column.id) : '',
+            'data-href': '/admin/workbook.php?id=' + r.workbook_id + '&row=' + r.row_id + (r.column ? '&col=' + r.column.id : '') });
+      });
+    }
+    if (q && !workbooks.length && !rows.length) {
       var p = document.createElement('p');
       p.className = 'sheet-muted cmdk-empty';
-      p.textContent = 'No workbooks match.';
+      p.textContent = 'Nothing matches.';
       list.appendChild(p);
     }
     group('Actions');
@@ -139,25 +184,38 @@
   function run() {
     var q = input.value.trim();
     var my = ++seq;
-    if (!q || !window.fetch) { render(q, []); return; }
-    fetch('/api/search.php?' + new URLSearchParams({ q: q, limit: '8' }).toString(), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    if (!q || !window.fetch) { render(q, [], []); return; }
+    var params = { q: q, limit: '8' };
+    if (hereWorkbook() && scope === 'workbook') { params.workbook_id = String(hereWorkbook()); }
+    fetch('/api/search.php?' + new URLSearchParams(params).toString(), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; })
       .then(function (j) {
         if (my !== seq) { return; }
-        render(q, j && j.data && j.data.workbooks ? j.data.workbooks : []);
+        render(q, j && j.data && j.data.workbooks ? j.data.workbooks : [], j && j.data && j.data.rows ? j.data.rows : []);
       });
   }
 
   function activate(o) {
     if (!o) { return; }
     if (o.getAttribute('data-action') === 'new') { newWorkbook(input.value.trim()); return; }
+    var rowId = o.getAttribute('data-row-id');
+    var ctx = window.SheetsShell.context();
+    if (rowId && window.SheetsGrid && String(ctx.workbook_id) === o.getAttribute('data-workbook-id') && String(ctx.table_id) === o.getAttribute('data-table-id')) {
+      var colId = o.getAttribute('data-column-id');
+      cmdk.addEventListener('hidden.bs.modal', function once() {
+        cmdk.removeEventListener('hidden.bs.modal', once);
+        window.SheetsGrid.jumpToRow(parseInt(rowId, 10), colId ? parseInt(colId, 10) : null);
+      });
+      bs().Modal.getOrCreateInstance(cmdk).hide();
+      return;
+    }
     var href = o.getAttribute('data-href');
     if (href) { window.location.href = href; }
   }
 
   if (cmdk && input && list) {
-    cmdk.addEventListener('shown.bs.modal', function () { input.focus(); input.select(); run(); });
+    cmdk.addEventListener('shown.bs.modal', function () { scopeChip(); input.focus(); input.select(); run(); });
     input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(run, 120); });
     input.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowDown') { e.preventDefault(); setActive(active + 1); }

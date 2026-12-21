@@ -187,17 +187,23 @@ final class WorkbooksApiTest extends TestCase
         $this->assertSame(8, $snap['revision']['version']);
         $this->ok('delete-row', ['id' => $r2['id'], 'expected_version' => 2]);
         $this->assertSame('row.not_found', $this->code($this->get('get-row', ['id' => $r2['id']])));
-        $this->ok('delete-column', ['id' => $stage['id'], 'expected_version' => 8]);
-        $this->ok('update-table', ['id' => $tid, 'name' => 'Renamed', 'expected_version' => 9]);
-        $extra = $this->ok('create-table', ['workbook_id' => $id, 'name' => 'Extra', 'expected_version' => 10], 201);
-        $del = $this->ok('delete-table', ['id' => $extra['table']['id'], 'expected_version' => 11]);
+        // B5 (VISUAL-SPEC §8.1): the row delete since v8 makes the column delete cut "Before deleting column Stage" (v9)
+        // before its own after-change revision (v10). Later risky ops with no row writes in between cut nothing extra.
+        $this->assertSame(10, $this->ok('delete-column', ['id' => $stage['id'], 'expected_version' => 8])['workbook']['version']);
+        $this->ok('update-table', ['id' => $tid, 'name' => 'Renamed', 'expected_version' => 10]);
+        $extra = $this->ok('create-table', ['workbook_id' => $id, 'name' => 'Extra', 'expected_version' => 11], 201);
+        $del = $this->ok('delete-table', ['id' => $extra['table']['id'], 'expected_version' => 12]);
         $this->assertTrue($del['deleted']);
-        $upWb = $this->ok('update-workbook', ['id' => $id, 'title' => 'Renamed WB', 'expected_version' => 12]);
-        $this->assertSame(13, $upWb['workbook']['version']);
+        $upWb = $this->ok('update-workbook', ['id' => $id, 'title' => 'Renamed WB', 'expected_version' => 13]);
+        $this->assertSame(14, $upWb['workbook']['version']);
 
         $revs = $this->j($this->get('list-workbook-revisions', ['workbook_id' => $id]));
-        $this->assertSame(13, $revs['meta']['count']);
-        $this->assertSame(13, $revs['data']['revisions'][0]['version']);
+        $this->assertSame(14, $revs['meta']['count']);
+        $this->assertSame(14, $revs['data']['revisions'][0]['version']);
+        $summaries = array_column($revs['data']['revisions'], 'change_summary', 'version');
+        $this->assertSame('Before deleting column Stage', $summaries[9]);
+        $this->assertStringStartsWith('Deleted column "Stage"', $summaries[10]);
+        $this->assertStringStartsWith('Deleted table "Extra"', $summaries[13], 'no before-cut without row writes since the latest revision');
         $this->assertArrayNotHasKey('snapshot', $revs['data']['revisions'][0]);
         $rev = $this->j($this->get('get-workbook-revision', ['workbook_id' => $id, 'version' => 8]))['data']['revision'];
         $this->assertSame('Before cleanup', $rev['change_summary']);
@@ -205,8 +211,8 @@ final class WorkbooksApiTest extends TestCase
         $this->assertSame('revision.not_found', $this->code($this->get('get-workbook-revision', ['workbook_id' => $id, 'version' => 99])));
 
         $this->assertSame('validation.missing_expected_version', $this->code($this->post('restore-workbook-revision', ['workbook_id' => $id, 'version' => 8])));
-        $restored = $this->ok('restore-workbook-revision', ['workbook_id' => $id, 'version' => 8, 'expected_version' => 13]);
-        $this->assertSame(14, $restored['workbook']['version']);
+        $restored = $this->ok('restore-workbook-revision', ['workbook_id' => $id, 'version' => 8, 'expected_version' => 14]);
+        $this->assertSame(15, $restored['workbook']['version']);
         $this->assertSame('Sales Pipeline', $restored['workbook']['title']);
         $after = $this->j($this->get('get-workbook', ['id' => $id, 'include_rows' => 'true']))['data'];
         $this->assertSame(['Deals'], array_column($after['tables'], 'name'));
