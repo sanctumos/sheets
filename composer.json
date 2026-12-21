@@ -20,6 +20,7 @@
     "scripts": {
         "test:php": "@php vendor/bin/phpunit",
         "test:php:unit": "@php vendor/bin/phpunit --testsuite unit",
+        "test:php:integration": "@php vendor/bin/phpunit --testsuite integration",
         "test:php:coverage": "@php -d pcov.enabled=1 vendor/bin/phpunit --coverage-text"
     }
 }

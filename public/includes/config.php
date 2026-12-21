@@ -41,3 +41,6 @@ if (!defined('SHEETS_COMPANION_NAME')) {
 if (!defined('SHEETS_MIGRATIONS_DIR')) {
     define('SHEETS_MIGRATIONS_DIR', SHEETS_ROOT . '/tools/migrations');
 }
+if (!defined('SHEETS_SESSION_NAME')) {
+    define('SHEETS_SESSION_NAME', sheetsEnv('SHEETS_SESSION_NAME', 'sanctum_sheets_session'));
+}

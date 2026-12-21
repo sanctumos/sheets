@@ -8,6 +8,7 @@
          failOnWarning="true">
     <testsuites>
         <testsuite name="unit"><directory>tests/php/Unit</directory></testsuite>
+        <testsuite name="integration"><directory>tests/php/Integration</directory></testsuite>
     </testsuites>
     <source>
         <include>
