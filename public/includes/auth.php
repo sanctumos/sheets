@@ -178,8 +178,8 @@ function sheetsCreateUser(array $data, ?PDO $db = null): array
         $uid = (int)$db->lastInsertId();
         if ($type === 'agent') {
             $db->prepare(
-                "INSERT OR IGNORE INTO agent_policies (agent_user_id, workbook_id, level, created_at, updated_at)
-                 VALUES (:id, NULL, 'propose', :t, :t)"
+                "INSERT OR IGNORE INTO agent_policies (agent_user_id, workbook_id, level, max_proposals_per_hour, created_at, updated_at)
+                 VALUES (:id, NULL, 'propose', 20, :t, :t)"
             )->execute([':id' => $uid, ':t' => $now]);
         }
         if ($started) {
