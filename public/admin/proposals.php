@@ -23,6 +23,7 @@ $data = sheetsProposalsPageData($_GET, $db);
 sheetsRenderHeader('Proposals', 'proposals', $user, [
     'db' => $db,
     'context' => ['workbook_id' => $data['filter_wb']['id'] ?? null, 'focused_proposal_id' => $data['pending'][0]['id'] ?? null],
+    'drawer' => ['workbook' => false],
 ]);
 echo sheetsRenderProposalsPage($data, $user, $db);
 sheetsRenderFooter(['scripts' => ['/assets/js/proposals.js']]);

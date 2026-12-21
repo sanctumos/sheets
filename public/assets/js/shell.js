@@ -7,8 +7,9 @@
  *   open the workbook with that row's matching cell selected (in place when it is the current workbook, via
  *   window.SheetsGrid.jumpToRow). On the workbook page a `This workbook | All sheets` chip scopes the search;
  * - the Proposals badge + Menu dot, polled every 60s (§2.4): hidden at 0, never "0";
- * - single-key shortcuts (§17), ignored while typing or while an overlay is open: `N` new workbook (Home),
- *   `G` then `S` Sheets, `G` then `P` Proposals;
+ * - single-key shortcuts (§17), ignored while typing, while an overlay is open and while the grid has focus: `N` new
+ *   workbook (Home), `G` then `S` Sheets, `G` then `P` Proposals, `/` the companion (only while companion.js has
+ *   registered window.SheetsCompanion, i.e. SHEETS_COMPANION_ENABLED);
  * - confirm modals for form[data-confirm], Copy link, autosubmit switches, the 8s toast, and the bottom bar hiding while
  *   the on-screen keyboard is up (§3.2). */
 (function () {
@@ -42,6 +43,8 @@
   };
 
   function typing(el) { return !!el && (/^(TEXTAREA|INPUT|SELECT)$/.test(el.tagName) || el.isContentEditable); }
+  /** The grid owns printable keys (they type into cells, §17): no single-key shortcut while it has focus. */
+  function inGrid(el) { return !!el && !!el.closest && !!el.closest('#sheet-grid-scroll, #sheet-grid'); }
   function csrf() { var m = document.querySelector('meta[name="csrf-token"]'); return m ? m.getAttribute('content') : ''; }
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
@@ -239,6 +242,12 @@
     }
     if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || typing(document.activeElement) || openCount > 0) { return; }
     var k = e.key;
+    if (k === '/' && !inGrid(document.activeElement) && window.SheetsCompanion && typeof window.SheetsCompanion.open === 'function') {
+      e.preventDefault();
+      gPending = 0;
+      window.SheetsCompanion.open();
+      return;
+    }
     if (gPending && Date.now() - gPending < 1200) {
       gPending = 0;
       if (k === 's' || k === 'S') { e.preventDefault(); window.location.href = '/admin/index.php'; return; }

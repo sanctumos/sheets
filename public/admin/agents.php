@@ -16,7 +16,7 @@ if (sheetsIsPost()) {
 $rows = sheetsAgentRows($db);
 $canEdit = ($user['role'] ?? '') === 'admin';
 
-sheetsRenderHeader('Agents', 'agents', $user, ['db' => $db]);
+sheetsRenderHeader('Agents', 'agents', $user, ['db' => $db, 'drawer' => ['workbook' => false]]);
 ?>
 <div class="sheet-page sheet-agents-page" id="sheet-agents" data-full-confirm="<?= sheetsE(SHEETS_FULL_CONTROL_CONFIRM) ?>">
   <div class="page-header">

@@ -859,6 +859,106 @@ body[data-sheet-mode="grid"] .sheet-companion-bubble {
     display: none;
 }
 
+/* ================================================================== companion (P5-4, §14) - flagged off by default.
+   The name never appears here: selectors are .sheet-companion-* and [data-tab="companion"]. */
+
+/* Bubble: a 56px button, fixed bottom-right (§3 positions), on Home / Proposals / Agents / Settings only. */
+.sheet-companion-bubble {
+    position: fixed;
+    right: 16px;
+    bottom: calc(16px + var(--sheet-bottom-bar-h) + env(safe-area-inset-bottom));
+    z-index: 1030;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border: 1px solid var(--sheet-border-strong);
+    border-radius: 50%;
+    background: var(--sheet-accent);
+    color: var(--sheet-on-accent);
+    box-shadow: var(--sheet-shadow-md);
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.sheet-companion-bubble:hover {
+    background: var(--sheet-accent-hover);
+}
+
+/* An unseen reply: a small --sheet-danger dot. No animation, no pulse (§14, §16.7). */
+.sheet-companion-bubble[data-attention="1"]::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--sheet-danger);
+    border: 2px solid var(--sheet-bg-surface);
+}
+
+@media (min-width: 768px) {
+    .sheet-companion-bubble {
+        right: 24px;
+        bottom: 24px;
+    }
+}
+
+/* companion.php: a centered chat column, max 760px; no bottom bar, so no room is kept for it (§3.2, §14). */
+body.sheet-app--no-bottom-bar {
+    padding-bottom: 0;
+}
+
+.sheet-companion-page {
+    max-width: 760px;
+    margin-left: auto;
+    margin-right: auto;
+    min-width: 0;
+}
+
+.sheet-companion-mount {
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* The drawer's third tab hosts the chat full-height (the panel scrolls its own message log). */
+.sheet-drawer__panel--companion:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+.sheet-drawer[data-drawer-tab="companion"] .sheet-drawer__body {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+}
+
+.sheet-drawer__panel--companion .sheet-companion-mount {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.sheet-companion-mount .companion-toolbar {
+    flex-wrap: wrap;
+}
+
+.sheet-companion-mount .companion-msg-chip {
+    color: var(--sheet-link);
+    text-decoration: none;
+}
+
+.sheet-companion-mount a.companion-msg-chip:hover {
+    text-decoration: underline;
+}
+
 /* Top nav ≥ 768px: `Sheets · Proposals (n) · Agents` · [Search ⌘K] · `⚙ Settings` (§2.4). */
 .sheet-nav-main .nav-link,
 .sheet-nav-end .nav-link {

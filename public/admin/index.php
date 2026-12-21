@@ -68,6 +68,7 @@ sheetsRenderHeader('Sheets', 'sheets', $user, [
     'context' => ['page' => 'sheets'],
     'back_disabled' => true,
     'new_workbook' => true,
+    'drawer' => ['workbook' => false],
 ]);
 
 $actions = static fn(string $extraClass = ''): string => '<div class="page-header__actions' . $extraClass . '">'

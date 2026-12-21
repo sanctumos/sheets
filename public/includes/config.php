@@ -38,6 +38,14 @@ if (!defined('SHEETS_COMPANION_ENABLED')) {
 if (!defined('SHEETS_COMPANION_NAME')) {
     define('SHEETS_COMPANION_NAME', sheetsEnv('SHEETS_COMPANION_NAME', 'Companion'));
 }
+// P5-4 pull bridge: the companion agent's dedicated poll key (empty = the poll path stays closed) and the bridge's
+// own SQLite file, separate from the Sheets DB.
+if (!defined('SHEETS_COMPANION_POLL_KEY')) {
+    define('SHEETS_COMPANION_POLL_KEY', sheetsEnv('SHEETS_COMPANION_POLL_KEY', '') ?? '');
+}
+if (!defined('SHEETS_COMPANION_DB_PATH')) {
+    define('SHEETS_COMPANION_DB_PATH', sheetsEnv('SHEETS_COMPANION_DB_PATH', SHEETS_ROOT . '/db/companion_bridge.db'));
+}
 if (!defined('SHEETS_MIGRATIONS_DIR')) {
     define('SHEETS_MIGRATIONS_DIR', SHEETS_ROOT . '/tools/migrations');
 }

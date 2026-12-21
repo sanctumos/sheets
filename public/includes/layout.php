@@ -5,7 +5,8 @@
 // tabs), §15 (search) and §16 (skins). Ported from Sanctum Docs' layout.php (docs* -> sheets*, --doc-* ->
 // --sheet-*, data-doc-* -> data-sheet-*). No folders or rail: Sheets has one canvas (§3). P5-2 adds the workbook
 // page's pieces: the single 3-tab #sheet-drawer (§10), the bottom bar's `＋ Row`, the workbook Menu-sheet items
-// (§3.2) and the proposals banner (§5.1). There is no companion bubble (P5-4 owns it).
+// (§3.2) and the proposals banner (§5.1). P5-4 adds the flagged companion (§14): the bubble on Home / Proposals /
+// Agents / Settings, the drawer's third tab mounting the chat, the companion page and the module script loader.
 
 require_once __DIR__ . '/security_headers.php';
 require_once __DIR__ . '/csrf.php';
@@ -20,6 +21,8 @@ const SHEETS_BOOTSTRAP_JS_SRC = '/assets/vendor/bootstrap/5.3.3/bootstrap.bundle
 const SHEETS_CONTEXT_PAGES = ['sheets', 'workbook', 'import', 'history', 'proposals', 'agents', 'settings', 'companion'];
 /** Pages whose main job is a wide table: body[data-sheet-mode="grid"] (§2.2). */
 const SHEETS_GRID_PAGES = ['workbook', 'import', 'history'];
+/** The only pages that carry the companion bubble (§14): never grid pages, /share.php or companion.php. */
+const SHEETS_BUBBLE_PAGES = ['sheets', 'proposals', 'agents', 'settings'];
 
 /** Thrown instead of header()+exit when sheetsTestMode() is on. */
 class SheetsPageRedirect extends RuntimeException
@@ -133,6 +136,27 @@ function sheetsTakeFlashes(): array
     }
     unset($_SESSION['sheets_flash']);
     return $out;
+}
+
+// ------------------------------------------------------------ companion (§14) - flagged, name from config only
+
+/** SHEETS_COMPANION_ENABLED (shipped false). Tests flip $GLOBALS['__sheets_companion_enabled'] instead of the constant. */
+function sheetsCompanionEnabled(): bool
+{
+    return (bool)($GLOBALS['__sheets_companion_enabled'] ?? SHEETS_COMPANION_ENABLED);
+}
+
+/** Bare companion name from SHEETS_COMPANION_NAME; a configured `Ask X` is reduced to `X`. Never hard-coded in markup. */
+function sheetsCompanionName(?string $configured = null): string
+{
+    $name = trim($configured ?? (string)($GLOBALS['__sheets_companion_name'] ?? SHEETS_COMPANION_NAME));
+    return trim((string)preg_replace('/^ask\s+/i', '', $name));
+}
+
+/** Visible label / aria-label: `Ask {name}`. */
+function sheetsCompanionLabel(?string $configured = null): string
+{
+    return trim('Ask ' . sheetsCompanionName($configured));
 }
 
 // ------------------------------------------------------------ nav + context (§2.3, §2.4)
@@ -273,7 +297,9 @@ function sheetsUserLabels(array $ids, PDO $db): array
  * show_nav (bool, default true when there is a user), body_class (string), pending (int; default from the DB),
  * back_href / back_disabled (bottom bar `‹ Back`), new_workbook (bool: the bottom bar shows `＋ New`, Home only),
  * new_row (bool: the bottom bar shows `＋ Row`, workbook page only), menu_workbook (bool: the Menu sheet starts with the
- * workbook items), drawer (array|null: render the one #sheet-drawer, §10; keys workbook (bool), trashed (bool)).
+ * workbook items), drawer (array|null: render the one #sheet-drawer, §10; keys workbook (bool), trashed (bool); a
+ * workbook-less drawer exists only while the companion is enabled, since its only live tab is the companion).
+ * The bottom bar is never rendered on companion.php (§3.2).
  */
 function sheetsRenderHeader(string $pageTitle, string $page, array $user, array $options = []): void
 {
@@ -283,15 +309,17 @@ function sheetsRenderHeader(string $pageTitle, string $page, array $user, array 
         ?? sheetsResolveSkin($hasUser ? $user : null, $options['query'] ?? null, $db);
     $meta = sheetsSkinMeta($skin);
     $showNav = ($options['show_nav'] ?? true) && $hasUser;
+    $bottomBar = $showNav && $page !== 'companion';
     $ctx = sheetsCompanionContext(($options['context'] ?? []) + ['page' => $page]);
     $pending = $showNav ? max(0, (int)($options['pending'] ?? sheetsPendingProposalCount($db))) : 0;
     $mode = in_array($page, SHEETS_GRID_PAGES, true) ? 'grid' : 'none';
     $title = trim($pageTitle) === '' ? 'Sanctum Sheets' : $pageTitle . ' · Sheets';
-    $bodyClass = trim('sheet-app ' . ($showNav ? '' : 'sheet-app--bare ') . (string)($options['body_class'] ?? ''));
+    $bodyClass = trim('sheet-app ' . ($showNav ? '' : 'sheet-app--bare ') . ($showNav && !$bottomBar ? 'sheet-app--no-bottom-bar ' : '')
+        . (string)($options['body_class'] ?? ''));
 
     $GLOBALS['__sheets_layout'] = [
         'page' => $page, 'title' => $pageTitle, 'user' => $hasUser ? $user : null, 'skin' => $skin,
-        'context' => $ctx, 'pending' => $pending, 'show_nav' => $showNav,
+        'context' => $ctx, 'pending' => $pending, 'show_nav' => $showNav, 'bottom_bar' => $bottomBar,
         'back_href' => (string)($options['back_href'] ?? '/admin/index.php'),
         'back_disabled' => (bool)($options['back_disabled'] ?? false),
         'new_workbook' => (bool)($options['new_workbook'] ?? false),
@@ -311,6 +339,10 @@ function sheetsRenderHeader(string $pageTitle, string $page, array $user, array 
     echo '<link rel="stylesheet" href="' . sheetsE($meta['fonts_href']) . "\">\n";
     echo '<link rel="stylesheet" href="/assets/css/sheets.css?v=' . SHEETS_UI_ASSET_VERSION . "\">\n";
     echo '<link rel="stylesheet" href="' . sheetsE(sheetsSkinStylesheetHref($skin)) . "\">\n";
+    if (sheetsCompanionEnabled() && $showNav) {
+        // Vendored chat styles, remapped onto the --sheet-* tokens (no hard-coded colours).
+        echo '<link rel="stylesheet" href="/assets/vendor/sanctum-companion-shell/css/companion.css?v=' . SHEETS_UI_ASSET_VERSION . "\">\n";
+    }
     echo "</head>\n";
     echo '<body class="' . sheetsE($bodyClass) . '" data-sheet-overlay="closed" data-sheet-mode="' . $mode . '" data-sheet-page="' . sheetsE($page) . "\">\n";
     echo "<a class=\"visually-hidden-focusable sheet-skip-link\" href=\"#sheet-main\">Skip to content</a>\n";
@@ -480,25 +512,27 @@ function sheetsProposalsBanner(int $workbookId, int $pending): string
 /**
  * The ONE shared right drawer (§10): `#sheet-drawer.offcanvas.offcanvas-end[data-drawer-tab]` with exactly three tabs,
  * `Row · History · {SHEETS_COMPANION_NAME}`. It always overlays (no backdrop, the grid stays usable so the record card
- * follows the selection). While SHEETS_COMPANION_ENABLED is false the third tab is aria-disabled and reads "Companion
- * is off"; the name itself only ever comes from config. Without a workbook, Row and History are aria-disabled and the
- * drawer opens on the companion tab.
+ * follows the selection). While the companion is disabled the third tab is aria-disabled and reads "Companion is off";
+ * when enabled its label is the configured name and its panel mounts the chat (companion.js). The name itself only
+ * ever comes from config. Without a workbook, Row and History are aria-disabled and the drawer opens on the companion
+ * tab.
  *
  * @param array{workbook?:bool, trashed?:bool} $opts
  */
 function sheetsRenderDrawer(array $opts): void
 {
     $hasWb = (bool)($opts['workbook'] ?? true);
-    $companionOn = SHEETS_COMPANION_ENABLED;
+    $companionOn = sheetsCompanionEnabled();
     $tabs = [
         ['row', 'Row', $hasWb],
         ['history', 'History', $hasWb],
-        ['companion', $companionOn ? (string)SHEETS_COMPANION_NAME : 'Companion is off', $companionOn],
+        ['companion', $companionOn ? sheetsCompanionName() : 'Companion is off', $companionOn],
     ];
     $first = $hasWb ? 'row' : 'companion';
     echo '<div class="offcanvas offcanvas-end sheet-drawer" id="sheet-drawer" tabindex="-1" data-bs-backdrop="false" data-bs-scroll="true"'
         . ' data-drawer-tab="' . $first . '" aria-labelledby="sheet-drawer-title">' . "\n";
-    echo "<div class=\"offcanvas-header sheet-drawer__header\"><h2 class=\"visually-hidden\" id=\"sheet-drawer-title\">Row and history</h2>\n";
+    echo '<div class="offcanvas-header sheet-drawer__header"><h2 class="visually-hidden" id="sheet-drawer-title">'
+        . ($hasWb ? 'Row and history' : sheetsE($companionOn ? sheetsCompanionLabel() : 'Drawer')) . "</h2>\n";
     echo "<div class=\"sheet-drawer__tabs\" role=\"tablist\" aria-label=\"Drawer\">\n";
     foreach ($tabs as [$key, $label, $enabled]) {
         $on = $key === $first;
@@ -511,9 +545,12 @@ function sheetsRenderDrawer(array $opts): void
     echo '<section class="sheet-drawer__panel" role="tabpanel" id="sheet-drawer-panel-row" aria-labelledby="sheet-drawer-tab-row" data-panel="row"' . ($first === 'row' ? '' : ' hidden') . '>'
         . ($hasWb ? '<p class="sheet-muted" data-card-empty>Select a row to see all of its fields.</p>' : '') . "</section>\n";
     echo '<section class="sheet-drawer__panel" role="tabpanel" id="sheet-drawer-panel-history" aria-labelledby="sheet-drawer-tab-history" data-panel="history" hidden>'
-        . '<div data-history-list></div><div data-history-diff></div>' . "</section>\n";
-    echo '<section class="sheet-drawer__panel" role="tabpanel" id="sheet-drawer-panel-companion" aria-labelledby="sheet-drawer-tab-companion" data-panel="companion"' . ($first === 'companion' ? '' : ' hidden') . '>'
-        . '<p class="sheet-muted mb-0">' . ($companionOn ? '' : 'Companion is off.') . "</p></section>\n";
+        . ($hasWb ? '<div data-history-list></div><div data-history-diff></div>' : '') . "</section>\n";
+    echo '<section class="sheet-drawer__panel sheet-drawer__panel--companion" role="tabpanel" id="sheet-drawer-panel-companion" aria-labelledby="sheet-drawer-tab-companion" data-panel="companion"' . ($first === 'companion' ? '' : ' hidden') . '>'
+        . ($companionOn
+            ? '<div class="sheet-companion-mount" data-companion-mount data-companion-mode="drawer" data-companion-name="' . sheetsE(sheetsCompanionName()) . '"></div>'
+            : '<p class="sheet-muted mb-0">Companion is off.</p>')
+        . "</section>\n";
     echo "</div>\n</div>\n";
 }
 
@@ -568,35 +605,81 @@ function sheetsRenderToast(array $toasts): void
 }
 
 /**
- * Close `<main>`, then render the toast, the bottom bar + Menu sheet and the #cmdk-modal shell (signed-in pages),
- * the confirm modal and the scripts (Bootstrap bundle, then assets/js/shell.js). No inline script anywhere.
+ * Companion bubble (§14): `button.sheet-companion-bubble`, only when the companion is enabled and only on Home,
+ * Proposals, Agents and Settings. The label comes from SHEETS_COMPANION_NAME; CSS alone hides it while an overlay is
+ * open or on grid pages (§2.2). companion.js opens the drawer on the companion tab and clears `data-attention`.
+ */
+function sheetsRenderCompanionBubble(string $page): string
+{
+    if (!sheetsCompanionEnabled() || !in_array($page, SHEETS_BUBBLE_PAGES, true)) {
+        return '';
+    }
+    $label = sheetsCompanionLabel();
+    return '<button type="button" class="sheet-companion-bubble" aria-label="' . sheetsE($label) . '" title="' . sheetsE($label) . '"'
+        . ' aria-controls="sheet-drawer" aria-keyshortcuts="/" data-attention="0"><span class="sheet-companion-bubble__glyph" aria-hidden="true">✦</span></button>' . "\n";
+}
+
+/**
+ * Same-origin `<script>` tags for /assets/js/<name>.js (classic) and ES modules (`module:` prefix, e.g.
+ * `module:/assets/js/companion.js`). Anything else is dropped: never inline, never cross-origin.
  *
- * Options: chrome (bool, default true), scripts (list of `/assets/js/<name>.js` loaded after shell.js).
+ * @param list<mixed> $scripts
+ */
+function sheetsScriptTags(array $scripts): string
+{
+    $out = '';
+    foreach ($scripts as $src) {
+        if (!is_string($src)) {
+            continue;
+        }
+        $module = str_starts_with($src, 'module:');
+        $path = $module ? substr($src, 7) : $src;
+        if (preg_match('#^/assets/js/[a-z0-9-]+\.js$#', $path) !== 1) {
+            continue;
+        }
+        $out .= '<script' . ($module ? ' type="module"' : '') . ' src="' . sheetsE($path) . '?v=' . SHEETS_UI_ASSET_VERSION . "\"></script>\n";
+    }
+    return $out;
+}
+
+/**
+ * Close `<main>`, then render the toast, the bottom bar + Menu sheet and the #cmdk-modal shell (signed-in pages),
+ * the drawer, the companion bubble (flagged), the confirm modal and the scripts (Bootstrap bundle, then
+ * assets/js/shell.js, the page scripts, and the companion.js module while the companion is enabled). No inline script.
+ *
+ * Options: chrome (bool, default true), scripts (list of `/assets/js/<name>.js` loaded after shell.js; prefix
+ * `module:` for an ES module).
  */
 function sheetsRenderFooter(array $options = []): void
 {
     $state = $GLOBALS['__sheets_layout'] ?? [];
     $chrome = ($options['chrome'] ?? true) && !empty($state['show_nav']);
     $pending = (int)($state['pending'] ?? 0);
+    $page = (string)($state['page'] ?? '');
+    $companion = $chrome && sheetsCompanionEnabled();
     echo "</main>\n";
     sheetsRenderToast(is_array($state['toasts'] ?? null) ? $state['toasts'] : []);
     if ($chrome) {
-        sheetsRenderBottomBar($pending, (string)$state['back_href'], (bool)$state['back_disabled'], (bool)$state['new_workbook'], (bool)($state['new_row'] ?? false));
-        sheetsRenderMenuSheet((string)$state['page'], $pending, (string)$state['skin'], (bool)($state['menu_workbook'] ?? false));
-        sheetsRenderCmdk();
-        if (is_array($state['drawer'] ?? null)) {
-            sheetsRenderDrawer($state['drawer']);
+        if ($state['bottom_bar'] ?? true) {
+            sheetsRenderBottomBar($pending, (string)$state['back_href'], (bool)$state['back_disabled'], (bool)$state['new_workbook'], (bool)($state['new_row'] ?? false));
         }
+        sheetsRenderMenuSheet($page, $pending, (string)$state['skin'], (bool)($state['menu_workbook'] ?? false));
+        sheetsRenderCmdk();
+        $drawer = $state['drawer'] ?? null;
+        // A workbook-less drawer's only live tab is the companion, so it exists only while the companion is on (§10).
+        if (is_array($drawer) && (($drawer['workbook'] ?? true) || $companion)) {
+            sheetsRenderDrawer($drawer);
+        }
+        echo sheetsRenderCompanionBubble($page);
     }
     sheetsRenderConfirmModal();
     echo '<script src="' . SHEETS_BOOTSTRAP_JS_SRC . "\"></script>\n";
     echo '<script src="/assets/js/shell.js?v=' . SHEETS_UI_ASSET_VERSION . "\"></script>\n";
-    foreach ((array)($options['scripts'] ?? []) as $src) {
-        // Same-origin page scripts only (e.g. /assets/js/grid.js); never inline.
-        if (is_string($src) && preg_match('#^/assets/js/[a-z0-9-]+\.js$#', $src) === 1) {
-            echo '<script src="' . sheetsE($src) . '?v=' . SHEETS_UI_ASSET_VERSION . "\"></script>\n";
-        }
+    $scripts = (array)($options['scripts'] ?? []);
+    if ($companion) {
+        $scripts[] = 'module:/assets/js/companion.js';
     }
+    echo sheetsScriptTags($scripts);
     echo "</body>\n</html>\n";
 }
 

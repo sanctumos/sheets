@@ -127,6 +127,11 @@ function sheetsRequireApiAuth(bool $requireCsrfForSessionWrite = true): array
         if ($user === null) {
             sheetsApiError('auth.invalid_api_key', 'Invalid or revoked API key.', 401);
         }
+        // P5-4 trust boundary (§14): a human's hidden companion bridge token only works on /companion-bridge/*. The
+        // companion writes under its own agent account and policy, never as the human it is chatting with.
+        if (($user['api_key_kind'] ?? '') === 'companion_bridge' && ($user['account_type'] ?? '') === 'human') {
+            sheetsApiError('auth.forbidden', 'Companion bridge tokens only work on the companion bridge.', 403);
+        }
         $user['auth_method'] = 'api_key';
         return $user;
     }

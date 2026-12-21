@@ -135,7 +135,7 @@ $shares = $tab === 'share' ? sheetsListShares($db) : [];
 $shareAccent = sheetsShareAccent($db);
 $webhooks = $tab === 'webhooks' && $isAdmin ? sheetsListWebhooks($user, $db) : [];
 
-sheetsRenderHeader('Settings', 'settings', $user, ['context' => ['page' => 'settings'], 'db' => $db]);
+sheetsRenderHeader('Settings', 'settings', $user, ['context' => ['page' => 'settings'], 'db' => $db, 'drawer' => ['workbook' => false]]);
 ?>
 <div class="sheet-page">
   <div class="page-header">

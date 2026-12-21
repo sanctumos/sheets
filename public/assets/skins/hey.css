@@ -124,6 +124,12 @@ html[data-skin-comp="hey"] .offcanvas {
     box-shadow: var(--sheet-shadow-md);
 }
 
+/* The companion bubble is a button, so it is stamped: 2px frame + offset shadow (§16.7). */
+html[data-skin-comp="hey"] .sheet-companion-bubble {
+    border: 2px solid var(--sheet-border-strong);
+    box-shadow: var(--sheet-shadow-sm);
+}
+
 /* Buttons: pill, 2px frame. */
 html[data-skin-comp="hey"] .btn-primary,
 html[data-skin-comp="hey"] .btn-outline-primary,

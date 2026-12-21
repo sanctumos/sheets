@@ -153,3 +153,10 @@ html[data-skin-comp="brutalist"] .form-control,
 html[data-skin-comp="brutalist"] .form-select {
     border-width: 2px;
 }
+
+/* The companion bubble: square, 2px strong border, no shadow (§16.7). */
+html[data-skin-comp="brutalist"] .sheet-companion-bubble {
+    border: 2px solid var(--sheet-border-strong);
+    border-radius: 0;
+    box-shadow: none;
+}
