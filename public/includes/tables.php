@@ -3,11 +3,17 @@
 //
 // Structural writes (tables, columns) go through sheetsStructuralWrite(): workbook expected_version, version bump,
 // revision cut. Row/cell writes use the row's own version and only touch the workbook's updated_at/updated_by,
-// so people editing different rows never conflict. Formulas are stored as opaque strings and never evaluated here.
+// so people editing different rows never conflict. Formula columns (formula.php) are parsed and validated on save,
+// stored with id-keyed references, evaluated server-side into their cells, and read-only to cell writes (422).
+//
+// options_json (VISUAL-SPEC B3): a bare list of {label, slot} (single_select) or [] when the column has no footer;
+// {"options": [...], "footer": "sum"} when it has one. Readers accept both. The public column payload keeps
+// `options` as the bare list and exposes `footer` (sum|count|average|min|max|null) separately.
 
 require_once __DIR__ . '/domain.php';
 require_once __DIR__ . '/workbooks.php';
 require_once __DIR__ . '/query.php';
+require_once __DIR__ . '/formula.php';
 
 const SHEETS_COLUMN_TYPES = ['text', 'number', 'date', 'checkbox', 'single_select'];
 const SHEETS_MAX_NAME_LENGTH = 200;
@@ -37,16 +43,41 @@ function sheetsShapeTable(array $r): array
     return $out;
 }
 
+/**
+ * Decode stored options_json in either shape: a bare list, or {"options": [...], "footer": "..."}.
+ *
+ * @return array{options: list<mixed>, footer: ?string}
+ */
+function sheetsDecodeColumnOptions(mixed $json): array
+{
+    $d = json_decode((string)$json, true);
+    if (is_array($d) && !array_is_list($d)) {
+        $footer = $d['footer'] ?? null;
+        return [
+            'options' => is_array($d['options'] ?? null) && array_is_list($d['options']) ? $d['options'] : [],
+            'footer' => in_array($footer, SHEETS_FOOTER_AGGREGATES, true) ? $footer : null,
+        ];
+    }
+    return ['options' => is_array($d) ? $d : [], 'footer' => null];
+}
+
+/** Stored options_json: the bare list when there is no footer (the pre-P2-2 shape), else the object form. */
+function sheetsEncodeColumnOptions(array $options, ?string $footer): string
+{
+    return json_encode($footer === null ? array_values($options) : ['options' => array_values($options), 'footer' => $footer]);
+}
+
 function sheetsShapeColumn(array $r): array
 {
-    $options = json_decode((string)$r['options_json'], true);
+    $decoded = sheetsDecodeColumnOptions($r['options_json']);
     return [
         'id' => (int)$r['id'],
         'table_id' => (int)$r['table_id'],
         'slug' => (string)$r['slug'],
         'name' => (string)$r['name'],
         'col_type' => (string)$r['col_type'],
-        'options' => is_array($options) ? $options : [],
+        'options' => $decoded['options'],
+        'footer' => $decoded['footer'],
         'formula' => $r['formula'] === null ? null : (string)$r['formula'],
         'sort_order' => (int)$r['sort_order'],
         'created_at' => (string)$r['created_at'],
@@ -212,6 +243,9 @@ function sheetsNormalizeOptions(string $type, mixed $options): array
     if (is_string($options)) {
         $options = json_decode($options, true);
     }
+    if (is_array($options) && !array_is_list($options) && array_key_exists('options', $options)) {
+        $options = $options['options']; // the stored object form {"options": [...], "footer": ...}
+    }
     $bad = static fn(string $why): SheetsValidationException =>
         new SheetsValidationException("single_select options $why", 'validation.invalid_options');
     if (!is_array($options) || $options === [] || !array_is_list($options)) {
@@ -240,16 +274,18 @@ function sheetsNormalizeOptions(string $type, mixed $options): array
     return $out;
 }
 
-/** Opaque formula text (never parsed or evaluated in this slice). '' / null => NULL. */
-function sheetsNormalizeFormula(mixed $v): ?string
+/**
+ * Formula for column $self (see formula.php): '' / null => NULL (no formula), else the validated stored form with
+ * id-keyed references. 400 validation.invalid_formula with the exact VISUAL-SPEC §6.5 message otherwise.
+ *
+ * @param array{id:?int,name:string,col_type:string} $self
+ */
+function sheetsNormalizeFormula(mixed $v, array $columns = [], array $self = ['id' => null, 'name' => '', 'col_type' => 'number']): ?string
 {
-    if ($v === null || $v === '') {
+    if ($v === null || (is_string($v) && trim($v) === '')) {
         return null;
     }
-    if (!is_string($v) || mb_strlen($v) > SHEETS_MAX_FORMULA_LENGTH) {
-        throw new SheetsValidationException('formula must be a string (max ' . SHEETS_MAX_FORMULA_LENGTH . ' characters).', 'validation.invalid_formula');
-    }
-    return $v;
+    return sheetsFormulaCompile($v, $columns, $self)['formula'];
 }
 
 /**
@@ -336,6 +372,14 @@ function sheetsResolveCellPatch(int $tableId, mixed $cells, PDO $db): array
         $col = is_int($key) || ctype_digit((string)$key) ? ($byId[(int)$key] ?? null) : ($bySlug[(string)$key] ?? null);
         if ($col === null) {
             throw new SheetsValidationException("Unknown column \"$key\" for this table.", 'validation.unknown_column', ['column' => (string)$key]);
+        }
+        if ($col['formula'] !== null) {
+            throw new SheetsValidationException(
+                "\"{$col['name']}\" is a formula column; its cells are computed and read-only.",
+                'formula.read_only',
+                ['column_id' => $col['id'], 'column_slug' => $col['slug']],
+                422
+            );
         }
         $out[$col['id']] = sheetsNormalizeCellValue($col, $value);
     }
@@ -463,8 +507,10 @@ function sheetsColumnSlugTaken(int $tableId, string $slug, ?int $exceptId, PDO $
 }
 
 /**
- * Append a column and backfill an empty cell on every existing row. Fields: name (required), slug, col_type
- * (default text), options (single_select only), formula (opaque string or null), expected_version (workbook).
+ * Append a column and backfill an empty cell on every existing row (a formula column is then evaluated for every
+ * row). Fields: name (required), slug, col_type (default text), options (single_select only), footer
+ * (sum|count|average|min|max, valid for the type), formula (validated, stored id-keyed; never on single_select),
+ * expected_version (workbook).
  *
  * @return array{workbook: array, column: array, revision: array, backfilled_rows: int}
  */
@@ -475,11 +521,12 @@ function sheetsCreateColumn(int $tableId, array $data, int $userId, ?PDO $db = n
     $name = sheetsCleanName($data['name'] ?? '');
     $type = sheetsCleanColumnType($data['col_type'] ?? 'text');
     $options = sheetsNormalizeOptions($type, $data['options'] ?? $data['options_json'] ?? null);
-    $formula = sheetsNormalizeFormula($data['formula'] ?? null);
+    $footer = sheetsNormalizeFooter($type, $data['footer'] ?? null);
+    $formula = sheetsNormalizeFormula($data['formula'] ?? null, sheetsListColumns($tableId, $db), ['id' => null, 'name' => $name, 'col_type' => $type]);
     $explicit = isset($data['slug']) && $data['slug'] !== '';
     $slug = $explicit ? sheetsValidateSlug($data['slug']) : sheetsSlugify($name, 'column');
     $out = sheetsStructuralWrite($table['workbook_id'], $data, $userId, $db, 'Added column "' . $name . '" to "' . $table['name'] . '"',
-        function () use ($db, $tableId, $name, $type, $options, $formula, $slug, $explicit): array {
+        function () use ($db, $tableId, $name, $type, $options, $footer, $formula, $slug, $explicit): array {
             if ($explicit && sheetsColumnSlugTaken($tableId, $slug, null, $db)) {
                 throw new SheetsConflictException('A column with this slug already exists in the table.', 'column.slug_exists');
             }
@@ -488,13 +535,16 @@ function sheetsCreateColumn(int $tableId, array $data, int $userId, ?PDO $db = n
             $db->prepare(
                 'INSERT INTO sheet_columns (table_id, slug, name, col_type, options_json, sort_order, formula, created_at, updated_at)
                  VALUES (:t, :s, :n, :ty, :o, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM sheet_columns WHERE table_id = :t), :f, :now, :now)'
-            )->execute([':t' => $tableId, ':s' => $slug, ':n' => $name, ':ty' => $type, ':o' => json_encode($options), ':f' => $formula, ':now' => $now]);
+            )->execute([':t' => $tableId, ':s' => $slug, ':n' => $name, ':ty' => $type, ':o' => sheetsEncodeColumnOptions($options, $footer), ':f' => $formula, ':now' => $now]);
             $colId = (int)$db->lastInsertId();
             $fill = $db->prepare(
                 "INSERT INTO sheet_cells (row_id, column_id, value_text, created_at, updated_at)
                  SELECT id, :c, '', :now, :now FROM sheet_rows WHERE table_id = :t"
             );
             $fill->execute([':c' => $colId, ':now' => $now, ':t' => $tableId]);
+            if ($formula !== null) {
+                sheetsFormulaRecompute($tableId, null, $db);
+            }
             return [$colId, $fill->rowCount()];
         });
     [$colId, $backfilled] = $out['result'];
@@ -502,9 +552,11 @@ function sheetsCreateColumn(int $tableId, array $data, int $userId, ?PDO $db = n
 }
 
 /**
- * Update a column: name, slug, col_type, options, formula, sort_order. Changing type or options re-validates the
- * existing cells: incompatible values are a 409 column.incompatible_values (with a count) unless clear_invalid is
- * true, in which case they are blanked and those rows' versions bump. Requires expected_version (workbook).
+ * Update a column: name, slug, col_type, options, footer, formula, sort_order. Changing type or options re-validates
+ * the existing cells of a plain column: incompatible values are a 409 column.incompatible_values (with a count)
+ * unless clear_invalid is true, in which case they are blanked and those rows' versions bump. A formula change
+ * (or a type / options change) recomputes every formula cell of the table; formula => null keeps the current values
+ * as plain ones. A footer no longer valid for a new type is dropped. Requires expected_version (workbook).
  *
  * @return array{workbook: array, column: array, revision: array, cleared_cells: int}
  */
@@ -533,9 +585,20 @@ function sheetsUpdateColumn(int $columnId, array $data, int $userId, ?PDO $db = 
         $next['options'] = sheetsNormalizeOptions($next['col_type'], $raw);
         $changed[] = 'options';
     }
+    if (array_key_exists('footer', $data)) {
+        $next['footer'] = sheetsNormalizeFooter($next['col_type'], $data['footer']);
+        $changed[] = 'footer';
+    } elseif ($next['footer'] !== null && !in_array($next['footer'], SHEETS_FOOTER_BY_TYPE[$next['col_type']], true)) {
+        $next['footer'] = null;
+        $changed[] = 'footer';
+    }
+    $columns = sheetsListColumns($col['table_id'], $db);
+    $self = ['id' => $col['id'], 'name' => $next['name'], 'col_type' => $next['col_type']];
     if (array_key_exists('formula', $data)) {
-        $next['formula'] = sheetsNormalizeFormula($data['formula']);
+        $next['formula'] = sheetsNormalizeFormula($data['formula'], $columns, $self);
         $changed[] = 'formula';
+    } elseif ($next['formula'] !== null && $next['col_type'] === 'single_select') {
+        throw new SheetsFormulaException(SHEETS_FORMULA_MSG_SELECT, 'select_result');
     }
     if (array_key_exists('sort_order', $data)) {
         $so = $data['sort_order'];
@@ -547,12 +610,15 @@ function sheetsUpdateColumn(int $columnId, array $data, int $userId, ?PDO $db = 
     }
     if ($changed === []) {
         sheetsExpectedVersion($data);
-        throw new SheetsValidationException('Nothing to update (name, slug, col_type, options, formula, sort_order).', 'validation.no_changes');
+        throw new SheetsValidationException('Nothing to update (name, slug, col_type, options, footer, formula, sort_order).', 'validation.no_changes');
     }
     $clearInvalid = sheetsInputBool($data['clear_invalid'] ?? false);
-    $revalidate = $next['col_type'] !== $col['col_type'] || $next['options'] !== $col['options'];
+    $retyped = $next['col_type'] !== $col['col_type'] || $next['options'] !== $col['options'];
+    // Formula cells are recomputed, not re-validated.
+    $revalidate = $retyped && $next['formula'] === null;
+    $recompute = $retyped || in_array('formula', $changed, true);
     $out = sheetsStructuralWrite($table['workbook_id'], $data, $userId, $db, 'Updated column "' . $next['name'] . '" in "' . $table['name'] . '"',
-        function () use ($db, $col, $next, $revalidate, $clearInvalid): int {
+        function () use ($db, $col, $next, $revalidate, $recompute, $clearInvalid): int {
             if ($next['slug'] !== $col['slug'] && sheetsColumnSlugTaken($col['table_id'], $next['slug'], $col['id'], $db)) {
                 throw new SheetsConflictException('A column with this slug already exists in the table.', 'column.slug_exists');
             }
@@ -561,9 +627,12 @@ function sheetsUpdateColumn(int $columnId, array $data, int $userId, ?PDO $db = 
                 'UPDATE sheet_columns SET name = :n, slug = :s, col_type = :ty, options_json = :o, formula = :f, sort_order = :so, updated_at = :now
                  WHERE id = :id'
             )->execute([
-                ':n' => $next['name'], ':s' => $next['slug'], ':ty' => $next['col_type'], ':o' => json_encode($next['options']),
+                ':n' => $next['name'], ':s' => $next['slug'], ':ty' => $next['col_type'], ':o' => sheetsEncodeColumnOptions($next['options'], $next['footer']),
                 ':f' => $next['formula'], ':so' => $next['sort_order'], ':now' => sheetsUtcNow(), ':id' => $col['id'],
             ]);
+            if ($recompute) {
+                sheetsFormulaRecompute($col['table_id'], null, $db);
+            }
             return $cleared;
         });
     return ['workbook' => $out['workbook'], 'column' => sheetsRequireColumn($columnId, $db), 'revision' => $out['revision'], 'cleared_cells' => $out['result'], 'changed' => $changed];
@@ -606,7 +675,8 @@ function sheetsRevalidateColumnCells(array $column, bool $clearInvalid, PDO $db)
 }
 
 /**
- * Delete a column and its cells. Requires expected_version (workbook).
+ * Delete a column and its cells; formula cells that referenced it are recomputed (to empty). Requires
+ * expected_version (workbook).
  *
  * @return array{workbook: array, column: array, revision: array}
  */
@@ -616,9 +686,10 @@ function sheetsDeleteColumn(int $columnId, array $data, int $userId, ?PDO $db = 
     $col = sheetsRequireColumn($columnId, $db);
     $table = sheetsRequireTable($col['table_id'], $db);
     $out = sheetsStructuralWrite($table['workbook_id'], $data, $userId, $db, 'Deleted column "' . $col['name'] . '" from "' . $table['name'] . '"',
-        function () use ($db, $columnId): void {
+        function () use ($db, $columnId, $col): void {
             $db->prepare('DELETE FROM sheet_cells WHERE column_id = :c')->execute([':c' => $columnId]);
             $db->prepare('DELETE FROM sheet_columns WHERE id = :c')->execute([':c' => $columnId]);
+            sheetsFormulaRecompute($col['table_id'], null, $db); // formulas that used it now store '' ("was deleted")
         });
     return ['workbook' => $out['workbook'], 'column' => $col, 'revision' => $out['revision']];
 }
@@ -638,7 +709,8 @@ function sheetsRowConflict(int $rowId, int $expected, PDO $db): SheetsConflictEx
 }
 
 /**
- * Append a row at version 1 with an empty cell for every column, then apply optional initial `cells`.
+ * Append a row at version 1 with an empty cell for every column, then apply optional initial `cells` and evaluate
+ * the formula columns. A cell for a formula column is a 422 formula.read_only.
  * Bumps workbook updated_at/updated_by only (not its version). No expected_version needed.
  */
 function sheetsCreateRow(int $tableId, array $data, int $userId, ?PDO $db = null): array
@@ -659,6 +731,7 @@ function sheetsCreateRow(int $tableId, array $data, int $userId, ?PDO $db = null
              SELECT :r, id, '', :n, :n FROM sheet_columns WHERE table_id = :t"
         )->execute([':r' => $rowId, ':n' => $now, ':t' => $table['id']]);
         sheetsWriteCells($rowId, $patch, $db);
+        sheetsFormulaRecompute($table['id'], [$rowId], $db);
         sheetsFtsSyncRow($rowId, $db);
         return sheetsRequireRow($rowId, $db);
     });
@@ -667,7 +740,8 @@ function sheetsCreateRow(int $tableId, array $data, int $userId, ?PDO $db = null
 /**
  * Patch a row's cells under its own optimistic lock. Requires expected_version == row version; a mismatch is a
  * 409 row.version_conflict with the live row and nothing is written. Success bumps the row version only; the
- * workbook gets updated_at/updated_by but keeps its version. A workbook lease never blocks this.
+ * workbook gets updated_at/updated_by but keeps its version. A workbook lease never blocks this. The row's formula
+ * cells are recomputed; writing one directly is a 422 formula.read_only.
  *
  * @return array row
  */
@@ -690,6 +764,7 @@ function sheetsUpdateRow(int $rowId, array $data, int $userId, ?PDO $db = null):
         $workbookId = sheetsEntityWorkbookId('row', $rowId, true, $db);
         sheetsTouchWorkbook($workbookId, $userId, $db);
         sheetsWriteCells($rowId, sheetsResolveCellPatch($row['table_id'], $data['cells'], $db), $db);
+        sheetsFormulaRecompute($row['table_id'], [$rowId], $db);
         sheetsFtsSyncRow($rowId, $db);
         return sheetsRequireRow($rowId, $db);
     });

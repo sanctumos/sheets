@@ -222,24 +222,13 @@ function sheetsSortKeySql(string $type, string $v): string
 }
 
 /**
- * Filter + sort + window one table's rows. $params: limit (1..1000, default 200; PHP_INT_MAX for internal full
- * reads), offset, sort, f (string or list; `filters` accepted as an alias).
+ * FROM ... WHERE over the rows of $tableId matching $filters (alias r), its bind params, and the ORDER BY for $sort.
+ * Shared by sheetsQueryRows and the footer aggregates (formula.php).
  *
- * @return array{rows: list<array<string,mixed>>, total: int, matched: int, limit: int, offset: int,
- *               sort: ?array{column:string,direction:string}, filters: list<array{column:string,op:string,value:mixed}>}
+ * @return array{from:string, bind:array<string,mixed>, order:string}
  */
-function sheetsQueryRows(int $tableId, array $params = [], ?PDO $db = null): array
+function sheetsQuerySql(int $tableId, array $filters, ?array $sort, PDO $db): array
 {
-    $db = $db ?? sheetsGetDb();
-    $limit = isset($params['limit']) && is_numeric($params['limit']) ? max(1, (int)$params['limit']) : SHEETS_QUERY_DEFAULT_LIMIT;
-    if ($limit !== PHP_INT_MAX) {
-        $limit = min(SHEETS_QUERY_MAX_LIMIT, $limit);
-    }
-    $offset = isset($params['offset']) && is_numeric($params['offset']) ? max(0, (int)$params['offset']) : 0;
-    $columns = sheetsListColumns($tableId, $db);
-    $sort = sheetsParseSort($params['sort'] ?? null, $columns);
-    $filters = sheetsParseFilters($params['f'] ?? $params['filters'] ?? null, $columns);
-
     $joins = [];
     $bind = [':t' => $tableId];
     $cell = static function (int $colId) use (&$joins, &$bind): string {
@@ -262,7 +251,32 @@ function sheetsQueryRows(int $tableId, array $params = [], ?PDO $db = null): arr
     if ($filters !== [] || $sort !== null) {
         sheetsQueryRegisterFunctions($db);
     }
-    $from = 'FROM sheet_rows r ' . implode(' ', $joins) . ' WHERE ' . implode(' AND ', $where);
+    return ['from' => 'FROM sheet_rows r ' . implode(' ', $joins) . ' WHERE ' . implode(' AND ', $where), 'bind' => $bind, 'order' => $order];
+}
+
+/**
+ * Filter + sort + window one table's rows. $params: limit (1..1000, default 200; PHP_INT_MAX for internal full
+ * reads), offset, sort, f (string or list; `filters` accepted as an alias).
+ *
+ * @return array{rows: list<array<string,mixed>>, total: int, matched: int, limit: int, offset: int,
+ *               sort: ?array{column:string,direction:string}, filters: list<array{column:string,op:string,value:mixed}>}
+ */
+function sheetsQueryRows(int $tableId, array $params = [], ?PDO $db = null): array
+{
+    $db = $db ?? sheetsGetDb();
+    $limit = isset($params['limit']) && is_numeric($params['limit']) ? max(1, (int)$params['limit']) : SHEETS_QUERY_DEFAULT_LIMIT;
+    if ($limit !== PHP_INT_MAX) {
+        $limit = min(SHEETS_QUERY_MAX_LIMIT, $limit);
+    }
+    $offset = isset($params['offset']) && is_numeric($params['offset']) ? max(0, (int)$params['offset']) : 0;
+    $columns = sheetsListColumns($tableId, $db);
+    $sort = sheetsParseSort($params['sort'] ?? null, $columns);
+    $filters = sheetsParseFilters($params['f'] ?? $params['filters'] ?? null, $columns);
+
+    $q = sheetsQuerySql($tableId, $filters, $sort, $db);
+    $from = $q['from'];
+    $bind = $q['bind'];
+    $order = $q['order'];
 
     $count = static function (string $sql, array $params) use ($db): int {
         $stmt = $db->prepare($sql);

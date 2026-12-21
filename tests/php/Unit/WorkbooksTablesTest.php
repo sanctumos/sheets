@@ -301,7 +301,7 @@ final class WorkbooksTablesTest extends TestCase
 
     // ------------------------------------------------------------ columns
 
-    public function testColumnTypesOptionsAndOpaqueFormula(): void
+    public function testColumnTypesOptionsAndFormula(): void
     {
         $wb = $this->wb('Cols');
         $tid = sheetsCreateTable($wb['id'], ['name' => 'T', 'expected_version' => 1], 1, $this->db)['table']['id'];
@@ -315,8 +315,8 @@ final class WorkbooksTablesTest extends TestCase
         $this->assertSame(['text', 'name', 1, [], null], [$name['col_type'], $name['slug'], $name['sort_order'], $name['options'], $name['formula']]);
         $amount = $mk(['name' => 'Amount', 'col_type' => 'number', 'options' => [['label' => 'ignored', 'slot' => 1]]]);
         $this->assertSame([], $amount['options'], 'non-select types store []');
-        $total = $mk(['name' => 'Total', 'col_type' => 'number', 'formula' => '=SUM($Amount) * 2 + B7']);
-        $this->assertSame('=SUM($Amount) * 2 + B7', $total['formula'], 'stored verbatim, never parsed or evaluated');
+        $total = $mk(['name' => 'Total', 'col_type' => 'number', 'formula' => '=sum([amount])*2+1']);
+        $this->assertSame("= SUM([#{$amount['id']}]) * 2 + 1", $total['formula'], 'parsed and stored with id-keyed refs');
         $status = $mk(['name' => 'Status', 'col_type' => 'single_select', 'options_json' => '[{"label":"Open","slot":1},{"label":" Won ","slot":6}]']);
         $this->assertSame([['label' => 'Open', 'slot' => 1], ['label' => 'Won', 'slot' => 6]], $status['options']);
         $this->assertSame(4, $status['sort_order']);
@@ -391,7 +391,7 @@ final class WorkbooksTablesTest extends TestCase
         $this->assertSame([], $back['column']['options'], 'leaving single_select drops options');
 
         $r = sheetsUpdateColumn($col['id'], ['slug' => 'amt', 'formula' => '=1+1', 'sort_order' => 3, 'expected_version' => 6], 1, $this->db);
-        $this->assertSame(['amt', '=1+1', 3], [$r['column']['slug'], $r['column']['formula'], $r['column']['sort_order']]);
+        $this->assertSame(['amt', '= 1 + 1', 3], [$r['column']['slug'], $r['column']['formula'], $r['column']['sort_order']]);
         $this->assertSame(['slug', 'formula', 'sort_order'], $r['changed']);
         $this->assertNull(sheetsUpdateColumn($col['id'], ['formula' => null, 'expected_version' => 7], 1, $this->db)['column']['formula']);
         sheetsCreateColumn($tid, ['name' => 'Other', 'expected_version' => 8], 1, $this->db);

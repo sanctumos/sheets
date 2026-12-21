@@ -38,7 +38,7 @@ final class RowsRevisionsTest extends TestCase
             ['name' => 'Close', 'col_type' => 'date'],
             ['name' => 'Done', 'col_type' => 'checkbox'],
             ['name' => 'Stage', 'col_type' => 'single_select', 'options' => [['label' => 'Lead', 'slot' => 1], ['label' => 'Won', 'slot' => 4]]],
-            ['name' => 'Double', 'col_type' => 'number', 'formula' => '=$Amount*2'],
+            ['name' => 'Double', 'col_type' => 'number', 'formula' => '= [Amount] * 2'],
         ] as $def) {
             $out = sheetsCreateColumn($this->tid, $def + ['expected_version' => $v], $this->alice['id'], $this->db);
             $v = $out['workbook']['version'];
@@ -166,12 +166,12 @@ final class RowsRevisionsTest extends TestCase
         $r1 = $this->row();
         $this->assertSame(1, $r1['version']);
         $this->assertSame(1, $r1['sort_order']);
-        $this->assertSame(array_fill_keys(array_column($this->cols, 'id'), ''), $r1['cells']);
+        $this->assertSame(array_replace(array_fill_keys(array_column($this->cols, 'id'), ''), [$this->cols['double']['id'] => '0']), $r1['cells'], 'formula cell evaluated (empty Number is 0)');
         $r2 = $this->row(['name' => 'Acme', (string)$this->cols['amount']['id'] => '10'], $this->bob['id']);
         $this->assertSame(2, $r2['sort_order']);
         $this->assertSame('Acme', $r2['cells'][$this->cols['name']['id']]);
         $this->assertSame('10', $r2['cells'][$this->cols['amount']['id']]);
-        $this->assertSame('', $r2['cells'][$this->cols['double']['id']], 'formula column is not evaluated');
+        $this->assertSame('20', $r2['cells'][$this->cols['double']['id']], 'formula column is evaluated and stored');
 
         $wb = sheetsRequireWorkbook($this->wb['id'], false, $this->db);
         $this->assertSame($before, $wb['version'], 'row writes never bump the workbook version');
@@ -331,7 +331,7 @@ final class RowsRevisionsTest extends TestCase
         $t = $body['tables'][0];
         $this->assertSame(['Deals', 'deals', 1], [$t['name'], $t['slug'], $t['sort_order']]);
         $byslug = array_column($t['columns'], null, 'slug');
-        $this->assertSame('=$Amount*2', $byslug['double']['formula']);
+        $this->assertSame("= [#{$this->cols['amount']['id']}] * 2", $byslug['double']['formula']);
         $this->assertSame([['label' => 'Lead', 'slot' => 1], ['label' => 'Won', 'slot' => 4]], $byslug['stage']['options']);
         $this->assertSame('Won', $t['rows'][0]['cells'][$this->cols['stage']['id']]);
         $this->assertSame([1, 2], array_column($t['rows'], 'sort_order'));

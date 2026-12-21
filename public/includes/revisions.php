@@ -11,7 +11,7 @@ const SHEETS_SNAPSHOT_FORMAT = 'sanctum-sheets.workbook-snapshot/1';
 const SHEETS_SNAPSHOT_MAX_BYTES = 8 * 1024 * 1024;
 
 /**
- * Full workbook content: tables (sort order), columns (type, options, formula string, sort order), rows (sort
+ * Full workbook content: tables (sort order), columns (type, options, footer, stored formula, sort order), rows (sort
  * order, version) and cell values keyed by column id.
  */
 function sheetsBuildWorkbookSnapshot(int $workbookId, PDO $db): array
@@ -21,7 +21,7 @@ function sheetsBuildWorkbookSnapshot(int $workbookId, PDO $db): array
     foreach (sheetsListTables($workbookId, $db) as $t) {
         $columns = array_map(static fn(array $c): array => [
             'id' => $c['id'], 'slug' => $c['slug'], 'name' => $c['name'], 'col_type' => $c['col_type'],
-            'options' => $c['options'], 'formula' => $c['formula'], 'sort_order' => $c['sort_order'],
+            'options' => $c['options'], 'footer' => $c['footer'], 'formula' => $c['formula'], 'sort_order' => $c['sort_order'],
         ], sheetsListColumns($t['id'], $db));
         $rows = array_map(static fn(array $r): array => [
             'id' => $r['id'], 'sort_order' => $r['sort_order'], 'version' => $r['version'], 'cells' => $r['cells'],
@@ -227,7 +227,10 @@ function sheetsApplySnapshotTable(int $tableId, array $t, string $now, PDO $db):
         $type = in_array($c['col_type'] ?? null, SHEETS_COLUMN_TYPES, true) ? $c['col_type'] : 'text';
         $params = [
             ':t' => $tableId, ':s' => (string)$c['slug'], ':n' => (string)$c['name'], ':ty' => $type,
-            ':op' => json_encode(is_array($c['options'] ?? null) ? $c['options'] : []),
+            ':op' => sheetsEncodeColumnOptions(
+                is_array($c['options'] ?? null) ? $c['options'] : [],
+                in_array($c['footer'] ?? null, SHEETS_FOOTER_AGGREGATES, true) ? $c['footer'] : null
+            ),
             ':f' => isset($c['formula']) && is_string($c['formula']) ? $c['formula'] : null,
             ':o' => (int)($c['sort_order'] ?? 0), ':now' => $now,
         ];

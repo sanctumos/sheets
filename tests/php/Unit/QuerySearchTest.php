@@ -36,7 +36,7 @@ final class QuerySearchTest extends TestCase
             ['name' => 'Done', 'col_type' => 'checkbox'],
             ['name' => 'Stage', 'col_type' => 'single_select', 'options' => [
                 ['label' => 'Lead', 'slot' => 1], ['label' => 'Won', 'slot' => 4], ['label' => 'Lost, maybe', 'slot' => 2]]],
-            ['name' => 'Double', 'col_type' => 'number', 'formula' => '[Amount] * 2'],
+            ['name' => 'Double', 'col_type' => 'number', 'formula' => '= [Amount] * 2'],
         ] as $def) {
             $out = sheetsCreateColumn($this->tid, $def + ['expected_version' => $v], $this->alice['id'], $this->db);
             $v = $out['workbook']['version'];
@@ -51,7 +51,11 @@ final class QuerySearchTest extends TestCase
         ] as $k => $cells) {
             $this->rows[$k] = sheetsCreateRow($this->tid, ['cells' => $cells], $this->alice['id'], $this->db)['id'];
         }
-        // Formula results are stored by P2-2; simulate one stored result per row.
+        // P2-2 stores evaluated results; the filter/sort tests below pin their own stored values (a non-numeric
+        // legacy value and empties) to exercise the stored-value path, so overwrite them directly.
+        $double = fn (string $k): string => sheetsRequireRow($this->rows[$k], $this->db)['cells'][$this->cols['double']['id']];
+        $this->assertSame(['200', '-10', '0', '25', '200'], array_map($double, ['acme', 'beta', 'blank', 'cafe', 'alpha']));
+        $this->db->prepare("UPDATE sheet_cells SET value_text = '' WHERE column_id = :c")->execute([':c' => $this->cols['double']['id']]);
         $this->db->prepare('UPDATE sheet_cells SET value_text = :v WHERE row_id = :r AND column_id = :c')
             ->execute([':v' => '200', ':r' => $this->rows['acme'], ':c' => $this->cols['double']['id']]);
         $this->db->prepare('UPDATE sheet_cells SET value_text = :v WHERE row_id = :r AND column_id = :c')

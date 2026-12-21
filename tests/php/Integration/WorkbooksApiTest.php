@@ -132,8 +132,8 @@ final class WorkbooksApiTest extends TestCase
         $amt = $this->ok('create-column', ['table_id' => $tid, 'name' => 'Amount', 'col_type' => 'number', 'expected_version' => 3], 201)['column'];
         $stage = $this->ok('create-column', ['table_id' => $tid, 'name' => 'Stage', 'col_type' => 'single_select',
             'options_json' => '[{"label":"Lead","slot":1},{"label":"Won","slot":2}]', 'expected_version' => 4], 201)['column'];
-        $dbl = $this->ok('create-column', ['table_id' => $tid, 'name' => 'Double', 'col_type' => 'number', 'formula' => '=$Amount*2', 'expected_version' => 5], 201)['column'];
-        $this->assertSame('=$Amount*2', $dbl['formula']);
+        $dbl = $this->ok('create-column', ['table_id' => $tid, 'name' => 'Double', 'col_type' => 'number', 'formula' => '= [Amount] * 2', 'expected_version' => 5], 201)['column'];
+        $this->assertSame("= [#{$amt['id']}] * 2", $dbl['formula'], 'stored with id-keyed refs');
         $this->assertSame('validation.invalid_options', $this->code($this->post('create-column', ['table_id' => $tid, 'name' => 'S', 'col_type' => 'single_select', 'options' => [['label' => 'x', 'slot' => 9]], 'expected_version' => 6])));
         $res = $this->post('create-column', ['table_id' => $tid, 'name' => 'Late', 'expected_version' => 2]);
         $this->assertSame(409, $res->getStatusCode());
@@ -152,7 +152,8 @@ final class WorkbooksApiTest extends TestCase
         $r1 = $this->ok('create-row', ['table_id' => $tid, 'cells' => ['name' => 'Acme', 'amount' => '12.5', 'stage' => 'Lead']], 201)['row'];
         $r2 = $this->ok('create-row', ['table_id' => $tid], 201)['row'];
         $this->assertSame([1, 1, 2], [$r1['version'], $r2['version'], $r2['sort_order']]);
-        $this->assertSame('', $r1['cells'][(string)$dbl['id']], 'formula never evaluated');
+        $this->assertSame('25', $r1['cells'][(string)$dbl['id']], 'formula evaluated into the stored cell');
+        $this->assertSame('0', $r2['cells'][(string)$dbl['id']], 'empty Number is 0 in arithmetic');
         $this->assertSame('validation.invalid_cell', $this->code($this->post('create-row', ['table_id' => $tid, 'cells' => ['amount' => 'twelve']])));
         $this->assertSame('validation.invalid_cell', $this->code($this->post('update-row', ['id' => $r1['id'], 'expected_version' => 1, 'cells' => ['stage' => 'Lost']])));
         $this->assertSame('validation.missing_expected_version', $this->code($this->post('update-row', ['id' => $r1['id'], 'cells' => ['name' => 'x']])));
@@ -161,6 +162,7 @@ final class WorkbooksApiTest extends TestCase
         $this->assertSame(2, $s1['row']['version']);
         $s2 = $this->ok('update-row', ['id' => $r2['id'], 'expected_version' => 1, 'cells' => [(string)$amt['id'] => -3]]);
         $this->assertSame('-3', $s2['row']['cells'][(string)$amt['id']]);
+        $this->assertSame('-6', $s2['row']['cells'][(string)$dbl['id']], 'recomputed on row save');
         $stale = $this->post('update-row', ['id' => $r1['id'], 'expected_version' => 1, 'cells' => ['name' => 'Overwrite?']]);
         $this->assertSame(409, $stale->getStatusCode());
         $this->assertSame('row.version_conflict', $this->code($stale));
@@ -199,7 +201,7 @@ final class WorkbooksApiTest extends TestCase
         $this->assertArrayNotHasKey('snapshot', $revs['data']['revisions'][0]);
         $rev = $this->j($this->get('get-workbook-revision', ['workbook_id' => $id, 'version' => 8]))['data']['revision'];
         $this->assertSame('Before cleanup', $rev['change_summary']);
-        $this->assertSame('=$Amount*2', array_column($rev['snapshot']['tables'][0]['columns'], null, 'slug')['double']['formula']);
+        $this->assertSame("= [#{$amt['id']}] * 2", array_column($rev['snapshot']['tables'][0]['columns'], null, 'slug')['double']['formula']);
         $this->assertSame('revision.not_found', $this->code($this->get('get-workbook-revision', ['workbook_id' => $id, 'version' => 99])));
 
         $this->assertSame('validation.missing_expected_version', $this->code($this->post('restore-workbook-revision', ['workbook_id' => $id, 'version' => 8])));
