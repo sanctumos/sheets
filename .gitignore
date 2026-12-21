@@ -7,3 +7,8 @@
 /db/*.db-wal
 /public/uploads/
 .DS_Store
+.venv/
+.pytest_cache/
+.coverage
+*.egg-info/
+__pycache__/
