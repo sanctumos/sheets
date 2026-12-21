@@ -183,7 +183,7 @@ The four skins only change the look. Every feature is the same in each:
 
 ![Settings, Webhooks](screenshots/settings-webhooks-hey-desktop.png)
 
-*Webhooks (admins): add an endpoint with an optional name, a URL, the events (`workbook.created/updated/trashed/restored`, `proposal.submitted/accepted/rejected/withdrawn`) and **Active**. The signing secret is shown once. Saved endpoints get **Send test** and a last-delivery status.*
+*Webhooks (admins): no endpoints yet. The add form has an optional name, a URL, event checkboxes (`workbook.created/updated/trashed/restored`, `proposal.submitted/accepted/rejected/withdrawn`), an **Active** switch, and **Save**. After an endpoint is saved, Sheets shows the signing secret once, then **Send test** and a last-delivery status.*
 
 ## Share
 
