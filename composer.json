@@ -1,0 +1,25 @@
+{
+    "name": "sanctumos/sheets",
+    "description": "Sanctum Sheets",
+    "license": "AGPL-3.0-or-later",
+    "require": {},
+    "require-dev": {
+        "guzzlehttp/guzzle": "^7.9",
+        "phpunit/phpunit": "^11.5",
+        "symfony/process": "^7.2"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "SanctumSheets\\Tests\\": "tests/php/"
+        }
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {}
+    },
+    "scripts": {
+        "test:php": "@php vendor/bin/phpunit",
+        "test:php:unit": "@php vendor/bin/phpunit --testsuite unit",
+        "test:php:coverage": "@php -d pcov.enabled=1 vendor/bin/phpunit --coverage-text"
+    }
+}
