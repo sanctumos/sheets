@@ -510,20 +510,47 @@ function sheetsUndoRejectProposal(array $actor, int $id, ?PDO $db = null): array
     $db = $db ?? sheetsGetDb();
     sheetsRequireHumanActor($actor);
     return sheetsTransaction($db, function () use ($db, $actor, $id): array {
-        $r = sheetsRequireProposalRow($id, $db);
-        if ($r['status'] !== 'rejected' || (int)$r['reviewed_by_user_id'] !== (int)$actor['id']) {
-            throw new SheetsConflictException('Only your own rejection can be undone.', 'proposal.not_rejected_by_you');
-        }
-        $cutoff = (new DateTimeImmutable('now', new DateTimeZone('UTC')))
-            ->modify('-' . SHEETS_PROPOSAL_UNDO_MINUTES . ' minutes')->format('Y-m-d\TH:i:s\Z');
-        if ((string)$r['reviewed_at'] < $cutoff) {
-            throw new SheetsConflictException('It is too late to undo this rejection.', 'proposal.undo_expired');
-        }
-        sheetsRequireWritableWorkbook((int)$r['workbook_id'], $db);
+        sheetsRequireOwnRecentRejection($actor, $id, 'It is too late to undo this rejection.', $db);
         $db->prepare(
             "UPDATE proposals SET status = 'pending', reviewed_by_user_id = NULL, review_note = '', reviewed_at = NULL, updated_at = :t
              WHERE id = :id AND status = 'rejected'"
         )->execute([':t' => sheetsUtcNow(), ':id' => $id]);
+        return sheetsGetProposal($id, $db);
+    });
+}
+
+/**
+ * The guard shared by Undo and "Tell {agent} why": the proposal is `rejected`, by this human, within
+ * SHEETS_PROPOSAL_UNDO_MINUTES, on a live workbook. 409 proposal.not_rejected_by_you / proposal.undo_expired.
+ */
+function sheetsRequireOwnRecentRejection(array $actor, int $id, string $lateMessage, PDO $db): array
+{
+    $r = sheetsRequireProposalRow($id, $db);
+    if ($r['status'] !== 'rejected' || (int)$r['reviewed_by_user_id'] !== (int)$actor['id']) {
+        throw new SheetsConflictException('Only your own rejection can be undone.', 'proposal.not_rejected_by_you');
+    }
+    $cutoff = (new DateTimeImmutable('now', new DateTimeZone('UTC')))
+        ->modify('-' . SHEETS_PROPOSAL_UNDO_MINUTES . ' minutes')->format('Y-m-d\TH:i:s\Z');
+    if ((string)$r['reviewed_at'] < $cutoff) {
+        throw new SheetsConflictException($lateMessage, 'proposal.undo_expired');
+    }
+    sheetsRequireWritableWorkbook((int)$r['workbook_id'], $db);
+    return $r;
+}
+
+/**
+ * "Tell {agent} why" (§9.3, Reject's Undo toast): set the review_note on the reviewer's OWN recent rejection (same
+ * guard as Undo). Max 2000 characters; '' clears it. No outbox event (agents read it from get-proposal).
+ */
+function sheetsSetProposalReviewNote(array $actor, int $id, mixed $note, ?PDO $db = null): array
+{
+    $db = $db ?? sheetsGetDb();
+    sheetsRequireHumanActor($actor);
+    $note = sheetsProposalCleanText($note, 'review_note');
+    return sheetsTransaction($db, function () use ($db, $actor, $id, $note): array {
+        sheetsRequireOwnRecentRejection($actor, $id, 'It is too late to add a note to this rejection.', $db);
+        $db->prepare("UPDATE proposals SET review_note = :n, updated_at = :t WHERE id = :id AND status = 'rejected'")
+            ->execute([':n' => $note, ':t' => sheetsUtcNow(), ':id' => $id]);
         return sheetsGetProposal($id, $db);
     });
 }

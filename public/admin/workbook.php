@@ -11,9 +11,13 @@
 //
 // POST (PRG, CSRF): trash (⋯ → Move to Trash, Undo toast), duplicate (⋯ → Duplicate workbook), name_version
 // (⋯ → Name this version…, a note up to 200 characters).
+//
+// Edit & Accept (§5.12, §9.3): `?proposal={id}` opens that pending proposal's table and row with the record card
+// prefilled as an UNSAVED draft (grid.js); its primary reads `Save & Accept`, Discard returns to Proposals.
 require_once __DIR__ . '/../includes/layout.php';
 require_once __DIR__ . '/../includes/grid.php';
 require_once __DIR__ . '/../includes/sharing.php';
+require_once __DIR__ . '/../includes/proposals_ui.php';
 
 $user = sheetsRequirePage();
 $db = sheetsGetDb();
@@ -76,8 +80,22 @@ foreach ($tables as $t) {
         $table = $t;
     }
 }
+// Edit & Accept: the proposal's table (and row) win over `t` / `row`.
+$review = null;
+if (isset($_GET['proposal'])) {
+    $review = $trashed ? null : sheetsEditAcceptReview($_GET['proposal'], $wb['id'], $db);
+    if ($review === null) {
+        sheetsFlash('warning', 'That proposal is no longer waiting for review.');
+    }
+}
+foreach ($tables as $t) {
+    if ($review !== null && $t['id'] === $review['table_id']) {
+        $table = $t;
+    }
+}
 // A search hit (§15) links by row id (never a row number): open that row's table.
-$jumpRow = isset($_GET['row']) && ctype_digit((string)$_GET['row']) ? sheetsGetRow((int)$_GET['row'], $db) : null;
+$jumpRowId = $review !== null ? $review['row_id'] : (isset($_GET['row']) && ctype_digit((string)$_GET['row']) ? (int)$_GET['row'] : null);
+$jumpRow = $jumpRowId !== null ? sheetsGetRow($jumpRowId, $db) : null;
 foreach ($tables as $t) {
     if ($jumpRow !== null && $t['id'] === $jumpRow['table_id']) {
         $table = $t;
@@ -127,13 +145,15 @@ $data = [
     'limits' => ['window' => SHEETS_QUERY_DEFAULT_LIMIT, 'paste_rows' => SHEETS_PASTE_MAX_ROWS, 'large_change' => SHEETS_LARGE_CHANGE_CELLS, 'undo_depth' => 100],
     'share' => ['active' => $share['share_active'] ?? false, 'url' => $share['share_url'] ?? null, 'expires_at' => $share['share_expires_at'] ?? null],
     'pending_proposals' => $pendingHere,
+    'review' => $review,
 ];
 $json = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
 sheetsRenderHeader($wb['title'], 'workbook', $user, [
     'db' => $db,
     'context' => ['workbook_id' => $wb['id'], 'workbook_version' => $wb['version'], 'table_id' => $table['id'] ?? null,
-        'row_id' => $firstRow['id'] ?? null, 'column_id' => $firstCol['id'] ?? null, 'filter_active' => $filterActive],
+        'row_id' => $review['row_id'] ?? $firstRow['id'] ?? null, 'column_id' => $firstCol['id'] ?? null, 'filter_active' => $filterActive,
+        'focused_proposal_id' => $review['id'] ?? null],
     'new_row' => !$trashed && $table !== null,
     'menu_workbook' => true,
     'drawer' => ['workbook' => true, 'trashed' => $trashed],

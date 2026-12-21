@@ -104,13 +104,20 @@ html[data-skin-comp="hey"] .sheet-navbar .nav-link.active {
     border-bottom: 3px solid var(--sheet-accent);
 }
 
-/* Stamp frames: cards, modals, sheets, skin cards, toasts (§16.7). */
+/* Stamp frames: cards, proposal cards, agent rows, modals, sheets, skin cards, toasts (§16.7). */
 html[data-skin-comp="hey"] .sheet-card,
+html[data-skin-comp="hey"] .sheet-proposal,
+html[data-skin-comp="hey"] .sheet-agent,
 html[data-skin-comp="hey"] .sheet-skin-card,
 html[data-skin-comp="hey"] .sheet-toast,
 html[data-skin-comp="hey"] .modal-content {
     border: 2px solid var(--sheet-border-strong);
     box-shadow: var(--sheet-shadow-sm);
+}
+
+/* Stamp 2px frames every side; the proposal rail stays 3px --sheet-proposal-rail (§9.2). */
+html[data-skin-comp="hey"] article.sheet-proposal {
+    border-left: 3px solid var(--sheet-proposal-rail);
 }
 
 html[data-skin-comp="hey"] .offcanvas {

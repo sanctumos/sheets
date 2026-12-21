@@ -646,7 +646,8 @@ final class AdminShellSkinTest extends TestCase
             } else {
                 $this->assertStringNotContainsString('id="sheet-grid"', $html, 'no grid off the workbook page');
             }
-            $this->assertStringNotContainsString('class="sheet-proposal', $html, 'no proposal cards in P5-1');
+            // No proposals exist here, so no page renders a proposal card (P5-3 cards are `article.sheet-proposal`).
+            $this->assertStringNotContainsString('<article class="sheet-proposal"', $html, 'no proposal cards without proposals');
         }
         [$html] = $this->page('admin/workbook.php', 'GET', ['id' => $wbId]);
         // P5-2: A1 (first row, first column) is selected on load, so the context names its row and column.
@@ -665,7 +666,8 @@ final class AdminShellSkinTest extends TestCase
         $this->assertStringNotContainsString('data-bb="new"', $html, '＋ is hidden off Home and the workbook page');
         $this->assertSame($wbId, $this->contextFrom($html)['workbook_id']);
         [$html] = $this->page('admin/proposals.php');
-        $this->assertStringContainsString('No proposals are waiting.', $html);
+        $this->assertStringContainsString('data-proposals-count>0 waiting</p>', $html);
+        $this->assertStringContainsString('No proposals waiting. Agents\' suggested changes show up here.', $html);
 
         // Trashed workbook: the muted "In Trash · Restore" banner.
         sheetsTrashWorkbook($wbId, $u['id'], null, $this->db);
@@ -685,11 +687,11 @@ final class AdminShellSkinTest extends TestCase
         // Pending proposal counts (proposals on trashed workbooks are hidden).
         $p = $this->pendingProposal($u);
         [$html] = $this->page('admin/proposals.php', 'GET', ['wb' => $p['workbook_id']]);
-        $this->assertStringContainsString('1 proposal is waiting.', $html);
+        $this->assertStringContainsString('data-proposals-count>1 waiting</p>', $html);
         $this->assertSame($p['workbook_id'], $this->contextFrom($html)['workbook_id']);
         $this->pendingProposal($u);
         [$html] = $this->page('admin/proposals.php');
-        $this->assertStringContainsString('2 proposals are waiting.', $html);
+        $this->assertStringContainsString('data-proposals-count>2 waiting</p>', $html);
         sheetsTrashWorkbook($p['workbook_id'], $u['id'], null, $this->db);
         $this->assertSame(1, sheetsPendingProposalCount($this->db));
     }

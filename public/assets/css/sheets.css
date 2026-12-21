@@ -2870,3 +2870,457 @@ textarea.sheet-editor__input {
         min-width: 480px;
     }
 }
+
+/* ==================================================================== P5-3: Proposals (§9) and Agents (§11)
+   Single column, max-width 860px. Cards are recognised by their type label AND a 3px --sheet-proposal-rail, never by
+   colour alone. HEY stamps proposal cards and agent rows (§16.7); brutalist keeps its 2px border. Diff colours come
+   only from --sheet-diff-* (§8.4). Action rows wrap (§3.1 item 4); the diff scrolls inside itself. Collapse respects
+   prefers-reduced-motion. */
+.sheet-proposals-page,
+.sheet-agents-page {
+    max-width: 860px;
+    min-width: 0;
+}
+
+.sheet-proposals-filter {
+    overflow-wrap: anywhere;
+}
+
+.sheet-proposals-empty a {
+    white-space: nowrap;
+}
+
+.sheet-proposal-queue,
+.sheet-agent-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    margin-bottom: 1rem;
+}
+
+.sheet-proposal {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    min-width: 0;
+    padding: 0.75rem 0.9rem;
+    background: var(--sheet-bg-surface);
+    color: var(--sheet-text-primary);
+    border: 1px solid var(--sheet-border-strong);
+    border-left: 3px solid var(--sheet-proposal-rail);
+    border-radius: var(--sheet-radius-sm);
+    overflow: hidden;
+    transition: max-height 0.2s ease, opacity 0.2s ease;
+}
+
+.sheet-proposal:focus-visible {
+    outline: 2px solid var(--sheet-cell-active);
+    outline-offset: 2px;
+}
+
+.sheet-proposal[data-collapsing="1"] {
+    opacity: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.sheet-proposal__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    min-width: 0;
+    font-size: 0.875rem;
+}
+
+.sheet-proposal__meta {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--sheet-text-secondary);
+}
+
+.sheet-proposal__type {
+    font-weight: 700;
+    color: var(--sheet-text-primary);
+}
+
+.sheet-proposal__base {
+    color: var(--sheet-text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.sheet-proposal__target {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.sheet-proposal__target a {
+    color: var(--sheet-text-primary);
+}
+
+.sheet-proposal__rationale {
+    margin: 0;
+    min-width: 0;
+    color: var(--sheet-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sheet-proposal__stale,
+.sheet-review-stale {
+    margin: 0;
+    color: var(--sheet-warn);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.sheet-proposal__stale[hidden] {
+    display: none;
+}
+
+.sheet-proposal__lease {
+    margin: 0;
+    color: var(--sheet-text-muted);
+    font-size: 0.875rem;
+}
+
+.sheet-proposal__diff {
+    max-width: 100%;
+    overflow-x: auto;
+    min-width: 0;
+}
+
+.sheet-diff.sheet-diff--proposal {
+    min-width: 0;
+}
+
+.sheet-diff--proposal .sheet-diff__col {
+    width: 30%;
+    color: var(--sheet-text-secondary);
+}
+
+.sheet-diff--proposal tr[hidden] {
+    display: none;
+}
+
+.sheet-proposal__more {
+    padding-left: 0;
+}
+
+.sheet-proposal__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.sheet-proposal__actions .btn[disabled] {
+    cursor: not-allowed;
+}
+
+.sheet-proposal__reject {
+    color: var(--sheet-text-secondary);
+}
+
+.sheet-proposal__error {
+    color: var(--sheet-danger);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+.sheet-proposal__error[hidden] {
+    display: none;
+}
+
+.sheet-proposals-decided {
+    margin-top: 1rem;
+    min-width: 0;
+}
+
+.sheet-proposals-decided summary {
+    font-weight: 600;
+    color: var(--sheet-text-secondary);
+}
+
+.sheet-proposals-decided__list {
+    list-style: none;
+    padding: 0;
+    margin: 0.5rem 0 0;
+}
+
+.sheet-proposal-decided {
+    padding: 0.4rem 0;
+    border-bottom: 1px solid var(--sheet-border-subtle);
+    overflow-wrap: anywhere;
+}
+
+.sheet-proposal-decided__status {
+    font-weight: 700;
+}
+
+.sheet-proposal-decided__note {
+    display: block;
+    color: var(--sheet-text-secondary);
+    font-size: 0.875rem;
+}
+
+html[data-skin-comp="brutalist"] .sheet-proposal,
+html[data-skin-comp="brutalist"] .sheet-agent {
+    border-width: 2px;
+    border-left-width: 3px;
+}
+
+html[data-skin-comp="brutalist"] .sheet-agent {
+    border-left-width: 2px;
+}
+
+/* Reject's Undo toast: "Tell {agent} why" (one line). */
+.sheet-toast__note {
+    display: flex;
+    flex: 1 1 100%;
+    gap: 0.4rem;
+    min-width: 0;
+    margin-top: 0.35rem;
+}
+
+.sheet-toast__note-input {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+/* Edit & Accept draft in the record card (§5.12). */
+.sheet-review-banner {
+    padding: 0.4rem 0.6rem;
+    background: var(--sheet-bg-soft);
+    color: var(--sheet-text-primary);
+    border: 1px solid var(--sheet-control-border);
+    border-left: 3px solid var(--sheet-proposal-rail);
+    border-radius: var(--sheet-radius-sm);
+    overflow-wrap: anywhere;
+}
+
+.sheet-review-banner__discard {
+    padding: 0;
+    vertical-align: baseline;
+    color: var(--sheet-text-primary);
+}
+
+.sheet-row-card__proposed {
+    font-weight: 400;
+    font-size: 0.75rem;
+}
+
+.sheet-review-error {
+    margin: 0;
+    color: var(--sheet-danger);
+    overflow-wrap: anywhere;
+}
+
+.sheet-review-error[hidden] {
+    display: none;
+}
+
+/* ------------------------------------------------------------------ Agents (§11) */
+.sheet-agent {
+    min-width: 0;
+    padding: 0.75rem 0.9rem;
+    background: var(--sheet-bg-surface);
+    color: var(--sheet-text-primary);
+    border: 1px solid var(--sheet-border-strong);
+    border-radius: var(--sheet-radius-sm);
+}
+
+.sheet-agent__form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    min-width: 0;
+}
+
+.sheet-agent__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    min-width: 0;
+}
+
+.sheet-agent__active {
+    margin: 0;
+}
+
+.sheet-agent__name {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+
+.sheet-agent__activity {
+    font-size: 0.875rem;
+}
+
+.sheet-policy {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+/* Three segments ≥ 768px; a vertical radio list below (same labels and sentences). */
+.sheet-policy__levels {
+    display: inline-flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+    border: 1px solid var(--sheet-control-border);
+    border-radius: var(--sheet-radius-sm);
+    overflow: hidden;
+}
+
+.sheet-policy__opt {
+    display: flex;
+    min-width: 0;
+}
+
+.sheet-policy__opt + .sheet-policy__opt {
+    border-left: 1px solid var(--sheet-control-border);
+}
+
+.sheet-policy__label {
+    display: block;
+    margin: 0;
+    padding: 0.3rem 0.9rem;
+    cursor: pointer;
+    color: var(--sheet-text-secondary);
+    background: var(--sheet-bg-surface);
+    font-weight: 600;
+    font-size: 0.875rem;
+    white-space: nowrap;
+}
+
+.sheet-policy__radio:checked + .sheet-policy__label {
+    background: var(--sheet-row-selected-bg);
+    color: var(--sheet-text-primary);
+    box-shadow: inset 0 -3px 0 var(--sheet-cell-active);
+}
+
+.sheet-policy__radio:focus-visible + .sheet-policy__label {
+    outline: 2px solid var(--sheet-cell-active);
+    outline-offset: -2px;
+}
+
+.sheet-policy[disabled] .sheet-policy__label {
+    cursor: default;
+    opacity: 0.75;
+}
+
+.sheet-policy__opt-sentence {
+    display: none;
+}
+
+.sheet-policy__sentence {
+    margin: 0.35rem 0 0;
+    color: var(--sheet-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.sheet-agent__scope summary {
+    color: var(--sheet-text-secondary);
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+}
+
+.sheet-agent__scope summary::-webkit-details-marker {
+    display: none;
+}
+
+.sheet-agent__scope-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-top: 0.5rem;
+    max-width: 320px;
+}
+
+.sheet-agent__overrides {
+    margin: 0;
+}
+
+.sheet-agent__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+@media (max-width: 767.98px) {
+    .sheet-policy__levels {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        border: 0;
+        border-radius: 0;
+        overflow: visible;
+        gap: 0.35rem;
+    }
+
+    .sheet-policy__opt {
+        align-items: flex-start;
+        gap: 0.5rem;
+    }
+
+    .sheet-policy__opt + .sheet-policy__opt {
+        border-left: 0;
+    }
+
+    /* The radios themselves show (a real vertical radio list). */
+    .sheet-policy__radio.btn-check {
+        position: static;
+        clip: auto;
+        pointer-events: auto;
+        flex: 0 0 auto;
+        width: 1.1rem;
+        height: 1.1rem;
+        margin-top: 0.2rem;
+    }
+
+    .sheet-policy__label,
+    .sheet-policy__radio:checked + .sheet-policy__label {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 0;
+        background: transparent;
+        box-shadow: none;
+        white-space: normal;
+    }
+
+    .sheet-policy__name {
+        display: block;
+        color: var(--sheet-text-primary);
+    }
+
+    .sheet-policy__opt-sentence {
+        display: block;
+        font-weight: 400;
+        color: var(--sheet-text-secondary);
+    }
+
+    .sheet-policy__sentence {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sheet-proposal {
+        transition: none !important;
+    }
+}

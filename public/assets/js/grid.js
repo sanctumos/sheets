@@ -1470,6 +1470,7 @@
   function openCard() { if (activeRow()) { openDrawer('row'); } }
   function renderCard() {
     var panel = $('sheet-drawer-panel-row');
+    if (REVIEW) { renderReviewCard(panel); return; }
     var row = activeRow();
     if (!panel || !row) { return; }
     var n = row.idx + 1;
@@ -1532,16 +1533,25 @@
     drawerEl.addEventListener('change', function (e) {
       var f = e.target;
       if (!f.closest('#sheet-row-card')) { return; }
+      if (f.closest('[data-review]')) {
+        if (f.classList.contains('sheet-row-card__date')) { f.closest('.sheet-row-card__field').querySelector('input:not([type=date])').value = f.value; }
+        return;
+      }
       if (f.classList.contains('sheet-row-card__date')) { var t = f.closest('.sheet-row-card__field').querySelector('input:not([type=date])'); t.value = f.value; cardCommit(t); return; }
       if (f.type === 'checkbox' || f.type === 'radio') { cardCommit(f); }
     });
     drawerEl.addEventListener('focusout', function (e) {
       var f = e.target;
-      if (f.closest && f.closest('#sheet-row-card') && (f.tagName === 'TEXTAREA' || (f.tagName === 'INPUT' && f.type !== 'checkbox' && f.type !== 'radio' && f.type !== 'date'))) { cardCommit(f); }
+      if (f.closest && f.closest('#sheet-row-card') && !f.closest('[data-review]') && (f.tagName === 'TEXTAREA' || (f.tagName === 'INPUT' && f.type !== 'checkbox' && f.type !== 'radio' && f.type !== 'date'))) { cardCommit(f); }
     });
     drawerEl.addEventListener('keydown', function (e) {
       var f = e.target;
       if (!f.closest || !f.closest('#sheet-row-card')) { return; }
+      if (f.closest('[data-review]')) {
+        if (e.key === 'Enter' && f.tagName === 'INPUT' && f.type !== 'checkbox' && f.type !== 'radio') { e.preventDefault(); }
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveAccept(); }
+        return;
+      }
       if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); stepCard(e.key === 'ArrowUp' ? -1 : 1); return; }
       if (e.key === 'Enter' && f.tagName === 'INPUT' && f.type !== 'checkbox') { e.preventDefault(); cardCommit(f); }
       if (e.key === 'Enter' && f.tagName === 'TEXTAREA' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); cardCommit(f); }
@@ -1550,12 +1560,133 @@
       var b = e.target.closest('[data-card]');
       if (!b) { return; }
       var what = b.getAttribute('data-card');
+      if (what === 'save-accept') { saveAccept(); return; }
+      if (what === 'discard') { discardReview(); return; }
       if (what === 'prev') { stepCard(-1); }
       if (what === 'next') { stepCard(1); }
       if (what === 'delete') { var row = activeRow(); if (row) { select(row.idx, 0, { rows: true, noFocus: true }); deleteSelectedRows(); } }
     });
     drawerEl.addEventListener('hidden.bs.offcanvas', function () { focusActive(); });
   }
+  // ------------------------------------------------------------------ Edit & Accept (§5.12, §9.3)
+  // `?proposal={id}`: the card opens prefilled with the proposal's values as an UNSAVED draft. Nothing commits field by
+  // field; `Save & Accept` sends the card's values (those that differ from the live row; the proposal's own when none
+  // do) to proposals.php action=accept with the live row version, as one Edit & Accept. `Discard` returns to Proposals
+  // without deciding anything. The draft ignores grid selection changes. No marker is ever put on grid cells (§9.2).
+  var REVIEW = D.review || null;
+  function reviewFieldHtml(c, v, base, proposed, liveRow) {
+    var id = 'card-f-' + c.id;
+    var hidden = view.hide.indexOf(c.slug) >= 0;
+    var h = '<div class="sheet-row-card__field" data-column-id="' + c.id + '"' + (proposed ? ' data-proposed="1"' : '') + '><label class="form-label" for="' + id + '">' + esc(c.name)
+      + (hidden ? ' <span class="sheet-muted sheet-row-card__hidden">hidden in your view</span>' : '')
+      + (proposed ? ' <span class="sheet-muted sheet-row-card__proposed">proposed</span>' : '') + '</label>';
+    if (c.formula !== null) {
+      var err = liveRow && liveRow.errors ? liveRow.errors[c.id] : null;
+      h += '<output id="' + id + '" class="sheet-row-card__ro">' + (liveRow ? (err ? '<span class="sheet-fx-err">⚠ ' + esc(err) + '</span>' : esc(c.col_type === 'number' ? fmtNumber(base) : displayValue(c, base))) : '<span class="sheet-muted">Computed when saved</span>') + '</output>'
+        + '<p class="sheet-muted sheet-row-card__formula">' + esc(c.formula_display || c.formula) + '</p>';
+    } else if (c.col_type === 'text') {
+      h += '<textarea id="' + id + '" class="form-control form-control-sm" rows="' + Math.min(10, Math.max(1, v.split('\n').length)) + '">' + esc(v) + '</textarea>';
+    } else if (c.col_type === 'checkbox') {
+      h += '<div class="form-check form-switch"><input type="checkbox" role="switch" class="form-check-input" id="' + id + '"' + (v === '1' ? ' checked' : '') + '></div>';
+    } else if (c.col_type === 'single_select') {
+      h += '<div class="sheet-chip-radios" role="radiogroup" aria-label="' + esc(c.name) + '">'
+        + '<label class="sheet-chip-radio"><input type="radio" name="' + id + '" value=""' + (v === '' ? ' checked' : '') + '> <span class="sheet-muted">None</span></label>'
+        + (c.options || []).map(function (o) {
+          return '<label class="sheet-chip-radio"><input type="radio" name="' + id + '" value="' + esc(o.label) + '"' + (o.label === v ? ' checked' : '') + '> <span class="sheet-opt" data-slot="' + o.slot + '">' + esc(o.label) + '</span></label>';
+        }).join('') + '</div>';
+    } else {
+      h += '<input id="' + id + '" class="form-control form-control-sm' + (c.col_type === 'number' ? ' text-end' : '') + '" value="' + esc(v) + '"' + (c.col_type === 'date' ? ' placeholder="YYYY-MM-DD"' : '') + (c.col_type === 'number' ? ' inputmode="decimal"' : '') + '>';
+      if (c.col_type === 'date') { h += '<input type="date" class="form-control form-control-sm mt-1 sheet-row-card__date" aria-label="Pick a date for ' + esc(c.name) + '" value="' + (isoOk(v) ? v : '') + '">'; }
+    }
+    return h + '<div class="invalid-feedback" data-field-error></div></div>';
+  }
+  function renderReviewCard(panel) {
+    if (!panel || panel.querySelector('#sheet-row-card[data-review]')) { return; }
+    var live = REVIEW.row;
+    var name = live ? (function () { var first = COLS[0]; var v = first ? String(live.cells[first.id] == null ? '' : live.cells[first.id]) : ''; return v.trim() === '' ? '(blank)' : v; })() : 'New row';
+    var h = '<form id="sheet-row-card" class="sheet-row-card sheet-row-card--review" data-row-id="' + (live ? live.id : '') + '" data-row-version="' + (live ? live.version : '') + '" data-review="' + REVIEW.id + '" novalidate>'
+      + '<div id="sheet-review-banner" class="sheet-review-banner" role="status" data-proposal-id="' + REVIEW.id + '">Reviewing ' + esc(REVIEW.agent) + '’s proposal — <strong>Save &amp; Accept</strong> keeps your edits; '
+      + '<button type="button" class="btn btn-link btn-sm sheet-review-banner__discard" data-card="discard"><strong>Discard</strong></button> returns it to Proposals.</div>'
+      + (REVIEW.stale && REVIEW.stale.length ? '<p class="sheet-review-stale" data-stale-line><span aria-hidden="true">▲</span> ' + esc(REVIEW.stale.join(' · ')) + '</p>' : '')
+      + '<header class="sheet-row-card__head"><h3 class="sheet-row-card__name">' + esc(name) + '</h3><p class="sheet-muted mb-0">' + esc(REVIEW.label) + ' · unsaved draft</p></header>';
+    COLS.forEach(function (c) {
+      var base = live ? String(live.cells[c.id] == null ? '' : live.cells[c.id]) : '';
+      var proposed = REVIEW.cells.hasOwnProperty(String(c.id)) && c.formula === null;
+      h += reviewFieldHtml(c, proposed ? String(REVIEW.cells[String(c.id)]) : base, base, proposed, live);
+    });
+    h += '<p class="sheet-review-error" role="alert" data-review-error hidden></p>'
+      + '<footer class="sheet-row-card__foot"><button type="button" class="btn btn-sm btn-primary" data-card="save-accept" aria-keyshortcuts="Control+Enter Meta+Enter">Save &amp; Accept</button>'
+      + '<button type="button" class="btn btn-link btn-sm" data-card="discard">Discard</button></footer></form>';
+    panel.innerHTML = h;
+    var first = panel.querySelector('[data-proposed] textarea, [data-proposed] input');
+    if (first) { first.focus(); }
+  }
+  function reviewValues(form) {
+    var out = {}, bad = false;
+    COLS.forEach(function (c) {
+      if (c.formula !== null) { return; }
+      var box = form.querySelector('.sheet-row-card__field[data-column-id="' + c.id + '"]');
+      if (!box) { return; }
+      var raw;
+      if (c.col_type === 'checkbox') { raw = box.querySelector('input[type=checkbox]').checked ? '1' : '0'; }
+      else if (c.col_type === 'single_select') { var ch = box.querySelector('input:checked'); raw = ch ? ch.value : ''; }
+      else { raw = box.querySelector('textarea, input:not([type=date])').value; }
+      var r = c.col_type === 'checkbox' ? { value: raw } : coerceTyped(c, raw);
+      var field = box.querySelector('textarea, input:not([type=date]):not([type=radio])');
+      var err = box.querySelector('[data-field-error]');
+      if (r.error) { bad = true; if (field) { field.classList.add('is-invalid'); } err.textContent = r.error; return; }
+      if (field) { field.classList.remove('is-invalid'); }
+      err.textContent = '';
+      out[c.id] = r.value;
+    });
+    return bad ? null : out;
+  }
+  function saveAccept() {
+    var form = document.querySelector('#sheet-row-card[data-review]');
+    if (!form || form.getAttribute('aria-busy') === 'true') { return; }
+    var values = reviewValues(form);
+    var errEl = form.querySelector('[data-review-error]');
+    if (!values) { return; }
+    var live = REVIEW.row, cells = {}, n = 0;
+    Object.keys(values).forEach(function (k) {
+      var c = colById[k];
+      var before = live ? String(live.cells[k] == null ? '' : live.cells[k]) : '';
+      var norm = function (v) { return c && c.col_type === 'checkbox' ? (v === '1' ? '1' : '0') : v; };
+      if (live ? norm(values[k]) !== norm(before) : values[k] !== '' && !(c && c.col_type === 'checkbox' && values[k] === '0')) { cells[k] = values[k]; n++; }
+    });
+    if (!n) { cells = REVIEW.cells; }
+    var body = new URLSearchParams();
+    body.set('action', 'accept');
+    body.set('id', String(REVIEW.id));
+    body.set('cells_json', JSON.stringify(cells));
+    if (live) { body.set('expected_version', String(live.version)); }
+    body.set('csrf_token', csrf());
+    form.setAttribute('aria-busy', 'true');
+    errEl.hidden = true;
+    fetch('/admin/proposals.php', { method: 'POST', credentials: 'same-origin', body: body, headers: { Accept: 'application/json', 'X-CSRF-Token': csrf() } })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok && j && j.success === true, status: r.status, json: j || {} }; }); },
+        function () { return { ok: false, status: 0, json: { error: 'Not saved — you appear to be offline.' } }; })
+      .then(function (res) {
+        form.removeAttribute('aria-busy');
+        if (!res.ok) {
+          var code = res.json.code || '';
+          errEl.textContent = code === 'row.version_conflict' ? 'This row changed while you were reviewing. Discard and open the proposal again to see the latest values.'
+            : code === 'proposal.not_pending' ? 'This proposal was already decided. Discard returns to Proposals.' : (res.json.error || 'Something went wrong.');
+          errEl.hidden = false;
+          return;
+        }
+        REVIEW = null;
+        toastAfterReload(res.json.summary + '.');
+        window.location.href = '/admin/workbook.php?id=' + WB.id + '&row=' + res.json.row.id;
+      });
+  }
+  function discardReview() {
+    if (!REVIEW) { return; }
+    var back = REVIEW.back;
+    REVIEW = null;
+    window.location.href = back;
+  }
+
   function stepCard(d) {
     if (!sel) { return; }
     var to = Math.max(0, Math.min(count - 1, sel.r + d));
@@ -1723,6 +1854,7 @@
   function afterBoot() {
     if (sel) { updateNamebox(); updateFx(); }
     if (D.jump) { jumpToRow(D.jump.row_id, D.jump.column_id); }
+    if (REVIEW) { openDrawer('row'); return; }
     else if (D.new && titleInput) { titleInput.focus(); titleInput.select(); }
     else if (sessionStorage.getItem('sheet.selectColumn')) {
       var cid = +sessionStorage.getItem('sheet.selectColumn');
