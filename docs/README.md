@@ -2,7 +2,7 @@
 
 - **Architecture & build plan:** Tasks Doc #2074 (working copy: [`ARCHITECTURE.md`](ARCHITECTURE.md)).
 - **P0-1 visionboard & teardowns:** Tasks Doc #2075 (working copy: [`VISIONBOARD.md`](VISIONBOARD.md)). It is built from competitor captures and the NewDev YouTube corpus.
-- **P0-2 KISS interface candidates:** [`UX-CANDIDATES.md`](UX-CANDIDATES.md). These are candidates and **not locked**. It includes the formula-model fork and proposed replacement text for Doc #2074's formula line.
-- **P0-3 visual contract:** `VISUAL-SPEC.md` (not written yet). Once P0-3 locks it, it supersedes `UX-CANDIDATES.md`.
+- **P0-2 KISS interface candidates:** [`UX-CANDIDATES.md`](UX-CANDIDATES.md). These are historical candidates and are **superseded by `VISUAL-SPEC.md`** wherever the two differ.
+- **P0-3 visual contract (LOCKED):** [`VISUAL-SPEC.md`](VISUAL-SPEC.md). It **supersedes `UX-CANDIDATES.md`**. It locks the hybrid formula model (column formulas + filter-aware footer, no A1 inside formulas), the always-editable grid as a named exception to Docs' read-first View, the four-skin `--sheet-*` tokens with WCAG contrast tables, and the replacement text for Doc #2074's formula line (§0.5). Athena's verbatim critique and the lock table are in [`ATHENA-UX-DECISIONS.md`](ATHENA-UX-DECISIONS.md).
 
 The SQLite schema (workbooks, tables, columns, rows, cells, revisions, FTS5) is defined in `tools/migrations/001_initial.sql`. Schema documentation and the HTTP API land in later slices.
