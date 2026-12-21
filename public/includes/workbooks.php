@@ -8,6 +8,7 @@ require_once __DIR__ . '/agent_policies.php';
 require_once __DIR__ . '/tables.php';
 require_once __DIR__ . '/revisions.php';
 require_once __DIR__ . '/outbox.php';
+require_once __DIR__ . '/sharing.php';
 
 const SHEETS_LEASE_TTL_SECONDS = 300;
 const SHEETS_MAX_TITLE_LENGTH = 300;
@@ -226,7 +227,9 @@ function sheetsUpdateWorkbook(int $id, array $data, int $userId, ?PDO $db = null
 }
 
 /**
- * @param array{include_trashed?:mixed,trashed_only?:mixed,limit?:mixed,offset?:mixed} $filters
+ * include_share adds share_token / share_url / share_expires_at / share_active (authenticated list-workbooks only).
+ *
+ * @param array{include_trashed?:mixed,trashed_only?:mixed,limit?:mixed,offset?:mixed,include_share?:mixed} $filters
  * @return list<array<string,mixed>>
  */
 function sheetsListWorkbooks(array $filters = [], ?PDO $db = null): array
@@ -244,8 +247,10 @@ function sheetsListWorkbooks(array $filters = [], ?PDO $db = null): array
         'SELECT w.*, (SELECT COUNT(*) FROM sheet_tables t WHERE t.workbook_id = w.id) AS table_count FROM workbooks w'
         . $where . ' ORDER BY w.updated_at DESC, w.id DESC LIMIT ' . $limit . ' OFFSET ' . $offset
     );
+    $share = !empty($filters['include_share']);
     return array_map(
-        static fn(array $r): array => sheetsShapeWorkbook($r) + ['table_count' => (int)$r['table_count']],
+        static fn(array $r): array => sheetsShapeWorkbook($r) + ['table_count' => (int)$r['table_count']]
+            + ($share ? sheetsWorkbookShareFields($r) : []),
         $stmt->fetchAll(PDO::FETCH_ASSOC)
     );
 }

@@ -13,6 +13,7 @@ try {
     );
     $tables = $wb['tables'];
     unset($wb['tables']);
+    $wb += sheetsWorkbookShareFields(sheetsFetchWorkbookRow($id, sheetsGetDb()));
     sheetsApiSuccess(['workbook' => $wb, 'tables' => $tables]);
 } catch (Throwable $e) {
     sheetsApiHandleException($e);

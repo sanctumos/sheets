@@ -10,6 +10,7 @@ try {
         'trashed_only' => sheetsInputBool($_GET['trashed_only'] ?? false),
         'limit' => $_GET['limit'] ?? null,
         'offset' => $_GET['offset'] ?? null,
+        'include_share' => true,
     ]);
     sheetsApiSuccess(['workbooks' => $list], ['count' => count($list)]);
 } catch (Throwable $e) {

@@ -32,6 +32,23 @@ function sheetsJsonResponse(mixed $data, int $status = 200, array $headers = [])
     exit();
 }
 
+/** Non-JSON success body (e.g. a CSV download). Errors still use the JSON envelope. */
+function sheetsRawResponse(string $body, array $headers, int $status = 200): void
+{
+    if (sheetsTestMode()) {
+        throw new SheetsApiResponse($status, $body, $headers);
+    }
+    if (!headers_sent()) {
+        http_response_code($status);
+        foreach ($headers as $name => $value) {
+            header($name . ': ' . $value);
+        }
+        header('Content-Length: ' . strlen($body));
+    }
+    echo $body;
+    exit();
+}
+
 function sheetsApiSuccess(array $payload = [], array $meta = [], int $status = 200): void
 {
     $response = array_merge($payload, ['success' => true]);
