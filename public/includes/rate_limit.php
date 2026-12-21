@@ -2,12 +2,13 @@
 // Sanctum Sheets - SQLite sliding-window rate limiter (ported from Sanctum Docs). Table `rate_limits` holds one row
 // per accepted hit and is created lazily (CREATE ... IF NOT EXISTS) on first use, so no migration is needed.
 // Denied hits are never recorded. Per-user hourly buckets: share 60 · export 30 · import 20 · preview 60.
+// Public per-IP per-minute bucket: share_html 120 (/share.php page, CSV download and 404s alike).
 // Caps are overridable by $GLOBALS['__sheets_rate_limits'][$name] (test hook) or env SHEETS_RATE_LIMIT_<NAME>.
 
 require_once __DIR__ . '/domain.php';
 require_once __DIR__ . '/database.php';
 
-const SHEETS_RATE_LIMIT_DEFAULTS = ['share' => 60, 'export' => 30, 'import' => 20, 'preview' => 60];
+const SHEETS_RATE_LIMIT_DEFAULTS = ['share' => 60, 'export' => 30, 'import' => 20, 'preview' => 60, 'share_html' => 120];
 
 /** 429 rate_limit.exceeded carrying Retry-After. */
 class SheetsRateLimitExceededException extends SheetsRateLimitedException
@@ -88,6 +89,12 @@ function sheetsRequireRateLimit(PDO $db, string $bucketKey, int $maxHits, int $w
 function sheetsRequireUserHourlyLimit(PDO $db, string $name, int $userId, ?int $default = null, ?int $nowTs = null): array
 {
     return sheetsRequireRateLimit($db, $name . ':' . $userId, sheetsRateLimitMax($name, $default), 3600, $nowTs);
+}
+
+/** Per-minute bucket keyed by client IP, e.g. sheetsRequireIpMinuteLimit($db, 'share_html', $ip). */
+function sheetsRequireIpMinuteLimit(PDO $db, string $name, string $ip, ?int $default = null, ?int $nowTs = null): array
+{
+    return sheetsRequireRateLimit($db, $name . ':' . ($ip !== '' ? $ip : 'unknown'), sheetsRateLimitMax($name, $default), 60, $nowTs);
 }
 
 /** sheetsApiHandleException() plus the Retry-After header on 429 rate_limit.exceeded. */

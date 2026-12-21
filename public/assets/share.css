@@ -1,0 +1,382 @@
+/* Sanctum Sheets - public share page (/share.php). Contract: docs/VISUAL-SPEC.md §13.2, §16.6 (L11, L24).
+ * Neutral by design: never the admin skin, --share-* tokens only, system font stacks only, no web fonts, no CDN.
+ * Loaded after the vendored Bootstrap 5.3.3 CSS. --share-accent is set on <html style="--share-accent:…">.
+ * Contrast (WCAG 2.x, §16.6): text/surface 18.47, text/bg 17.23, muted/surface 6.00, muted/bg 5.59,
+ * accent(#0047ff)/surface 6.28, accent/bg 5.86, text/chip-1…6 >= 14.65, chip rails/surface >= 4.72. */
+
+:root {
+  --share-accent: #0047ff;
+  --share-bg: #f6f7f9;
+  --share-surface: #ffffff;
+  --share-text: #111418;
+  --share-muted: #5b6470;
+  --share-border: #e3e6ea;
+  --share-radius: 12px;
+
+  --share-chip-1: #dbe5ff;
+  --share-chip-2: #f9e0e2;
+  --share-chip-3: #deede6;
+  --share-chip-4: #f4e8db;
+  --share-chip-5: #ebe3f9;
+  --share-chip-6: #dbecec;
+  --share-chip-rail-1: #0047ff;
+  --share-chip-rail-2: #d1242f;
+  --share-chip-rail-3: #16804f;
+  --share-chip-rail-4: #b35c00;
+  --share-chip-rail-5: #6e3ad6;
+  --share-chip-rail-6: #00777a;
+
+  --share-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body.share-page {
+  margin: 0;
+  background: var(--share-bg);
+  color: var(--share-text);
+  font-family: var(--share-font);
+  font-size: 1rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.share-shell {
+  padding: clamp(12px, 3vw, 40px) clamp(8px, 2vw, 24px) clamp(24px, 6vw, 64px);
+}
+
+.share-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: min(1200px, 100%);
+  min-width: 0;
+  margin: 0 auto;
+  padding: clamp(16px, 4vw, 40px);
+  background: var(--share-surface);
+  border: 1px solid var(--share-border);
+  border-radius: var(--share-radius);
+}
+
+.share-card--message {
+  max-width: min(640px, 100%);
+}
+
+.share-page :focus-visible {
+  outline: 2px solid var(--share-accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ---------------------------------------------------------------- header */
+
+.share-header {
+  margin-bottom: 1.25rem;
+}
+
+.share-title {
+  margin: 0 0 .25rem;
+  font-size: clamp(1.5rem, 3.5vw, 2rem);
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--share-text);
+  overflow-wrap: anywhere;
+}
+
+.share-updated,
+.share-message,
+.share-empty,
+.share-cap {
+  margin: 0;
+  color: var(--share-muted);
+}
+
+.share-updated { font-size: .875rem; }
+
+.share-cap {
+  margin-bottom: .5rem;
+  font-size: .875rem;
+}
+
+.share-cap a,
+.share-download {
+  color: var(--share-accent);
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
+/* ---------------------------------------------------------------- table tabs (links) */
+
+.share-tabs {
+  display: flex;
+  gap: .25rem 1.25rem;
+  max-width: 100%;
+  margin: 0 0 1rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--share-border);
+  scrollbar-width: thin;
+}
+
+.share-tab {
+  flex: 0 0 auto;
+  padding: .5rem 0 .5rem;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  color: var(--share-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.share-tab:hover { color: var(--share-text); }
+
+.share-tab.is-active {
+  color: var(--share-text);
+  font-weight: 600;
+  border-bottom-color: var(--share-accent);
+}
+
+/* ---------------------------------------------------------------- table */
+
+.share-table-scroll {
+  /* A containing block, so .visually-hidden (position:absolute) cell text is clipped here, not by the page. */
+  position: relative;
+  max-width: 100%;
+  max-height: 75vh;
+  overflow: auto;
+  border: 1px solid var(--share-border);
+  border-radius: 8px;
+}
+
+.share-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: .9375rem;
+  line-height: 1.45;
+  color: var(--share-text);
+}
+
+.share-table th,
+.share-table td {
+  padding: .4rem .75rem;
+  border-bottom: 1px solid var(--share-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.share-table td {
+  max-width: 40ch;
+  /* break-word (not anywhere) keeps min-content at whole words, so the table scrolls instead of shredding text. */
+  overflow-wrap: break-word;
+  white-space: pre-line;
+}
+
+.share-table td.share-cell-text { min-width: 12ch; }
+
+.share-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0;
+  background: var(--share-bg);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.share-table tbody tr:last-child td { border-bottom: 0; }
+
+.share-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  background: var(--share-bg);
+  border-top: 1px solid var(--share-border);
+  border-bottom: 0;
+  white-space: nowrap;
+}
+
+.share-table .share-rownum {
+  width: 1%;
+  padding-right: .5rem;
+  color: var(--share-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.share-table thead .share-rownum { padding: .4rem .5rem .4rem .75rem; }
+
+.share-cell-num,
+.share-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.share-table td.share-cell-num { text-align: right; white-space: nowrap; }
+.share-table td.share-cell-date { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.share-table td.share-cell-check { text-align: center; }
+
+/* Sort buttons: the only controls in the table. */
+.share-sort {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  width: 100%;
+  padding: .4rem .75rem;
+  border: 0;
+  background: transparent;
+  color: var(--share-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+th.share-cell-num .share-sort { justify-content: flex-end; }
+
+.share-sort:hover .share-sort-label { text-decoration: underline; text-underline-offset: .18em; }
+
+.share-sort:focus-visible {
+  outline: 2px solid var(--share-accent);
+  outline-offset: -2px;
+}
+
+.share-sort-icon {
+  display: inline-block;
+  width: .75em;
+  color: var(--share-muted);
+  font-size: .75em;
+}
+
+th[aria-sort="ascending"] .share-sort-icon::after { content: "▲"; color: var(--share-accent); }
+th[aria-sort="descending"] .share-sort-icon::after { content: "▼"; color: var(--share-accent); }
+
+/* Select chips: fixed tints (§16.6), never derived from the accent. */
+.share-chip {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 .5rem;
+  border: 1px solid var(--share-border);
+  border-radius: 999px;
+  background: var(--share-surface);
+  color: var(--share-text);
+  font-size: .875rem;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: baseline;
+}
+
+.share-chip--1 { background: var(--share-chip-1); border-color: var(--share-chip-rail-1); }
+.share-chip--2 { background: var(--share-chip-2); border-color: var(--share-chip-rail-2); }
+.share-chip--3 { background: var(--share-chip-3); border-color: var(--share-chip-rail-3); }
+.share-chip--4 { background: var(--share-chip-4); border-color: var(--share-chip-rail-4); }
+.share-chip--5 { background: var(--share-chip-5); border-color: var(--share-chip-rail-5); }
+.share-chip--6 { background: var(--share-chip-6); border-color: var(--share-chip-rail-6); }
+
+.share-foot-label {
+  color: var(--share-muted);
+  font-size: .8125rem;
+}
+
+.share-foot-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- footer */
+
+.share-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .5rem 1.5rem;
+  margin-top: 1.25rem;
+  font-size: .875rem;
+}
+
+.share-credit {
+  margin-left: auto;
+  color: var(--share-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------- print (Docs §11 rules) */
+
+@media print {
+  @page {
+    margin: 2cm;
+  }
+
+  :root,
+  html {
+    --share-accent: #000 !important;
+  }
+
+  body.share-page {
+    background: #fff;
+    color: #000;
+  }
+
+  .share-shell { padding: 0; }
+
+  .share-card {
+    max-width: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+  }
+
+  .share-tabs,
+  .share-footer,
+  .share-cap,
+  .share-sort-icon {
+    display: none !important;
+  }
+
+  .share-title,
+  .share-updated,
+  .share-table,
+  .share-table .share-rownum,
+  .share-sort,
+  .share-foot-label {
+    color: #000;
+  }
+
+  .share-table-scroll {
+    max-height: none;
+    overflow: visible;
+    border: 0;
+  }
+
+  .share-table {
+    font-size: 10pt;
+  }
+
+  .share-table thead th,
+  .share-table tfoot td {
+    position: static;
+    background: #fff;
+  }
+
+  .share-table th,
+  .share-table td {
+    border-bottom-color: #000;
+  }
+
+  .share-table td { max-width: none; }
+
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+
+  .share-title { break-after: avoid; }
+}

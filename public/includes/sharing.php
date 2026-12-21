@@ -8,7 +8,7 @@
 // Humans may always share; agents only when allow_public_share resolves true (workbook row beats global; no row =
 // denied) AND their policy level is above read_only. Otherwise 403 policy.share_denied.
 //
-// sheetsLookupShareToken() is the resolver the P4-2 public page will use; there is no public HTTP route here.
+// sheetsLookupShareToken() is the resolver the public page uses (public/share.php -> share_page.php).
 
 require_once __DIR__ . '/domain.php';
 require_once __DIR__ . '/audit.php';
