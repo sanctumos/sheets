@@ -1,11 +1,13 @@
 <?php
 // Sanctum Sheets - workbooks: CRUD, workbook-level optimistic locking for structural writes, trash,
-// soft edit lease, and sheets_fts maintenance. Tables/columns/rows live in tables.php; revisions in revisions.php.
+// soft edit lease, sheets_fts maintenance and workbook.* outbox events (every structural write emits
+// workbook.updated). Tables/columns/rows live in tables.php; revisions in revisions.php.
 
 require_once __DIR__ . '/domain.php';
 require_once __DIR__ . '/agent_policies.php';
 require_once __DIR__ . '/tables.php';
 require_once __DIR__ . '/revisions.php';
+require_once __DIR__ . '/outbox.php';
 
 const SHEETS_LEASE_TTL_SECONDS = 300;
 const SHEETS_MAX_TITLE_LENGTH = 300;
@@ -149,7 +151,9 @@ function sheetsStructuralWrite(int $workbookId, array $data, int $userId, PDO $d
         $result = $fn(sheetsRequireWorkbook($workbookId, false, $db));
         $revision = sheetsCutRevision($workbookId, $summary, $userId, $db);
         sheetsFtsSyncWorkbook($workbookId, $db);
-        return ['workbook' => sheetsRequireWorkbook($workbookId, false, $db), 'result' => $result, 'revision' => $revision];
+        $wb = sheetsRequireWorkbook($workbookId, false, $db);
+        sheetsEmitWorkbookEvent($db, 'workbook.updated', $wb, $userId, ['change_summary' => $revision['change_summary']]);
+        return ['workbook' => $wb, 'result' => $result, 'revision' => $revision];
     });
 }
 
@@ -193,7 +197,9 @@ function sheetsCreateWorkbook(array $data, int $userId, ?PDO $db = null): array
             ? $data['change_summary'] : 'Created';
         sheetsCutRevision($id, $summary, $userId, $db);
         sheetsFtsSyncWorkbook($id, $db);
-        return sheetsRequireWorkbook($id, false, $db);
+        $wb = sheetsRequireWorkbook($id, false, $db);
+        sheetsEmitWorkbookEvent($db, 'workbook.created', $wb, $userId);
+        return $wb;
     });
 }
 
@@ -262,7 +268,9 @@ function sheetsTrashWorkbook(int $id, int $userId, ?int $expectedVersion = null,
             throw sheetsWorkbookConflict($id, (int)$expectedVersion, $db);
         }
         sheetsFtsSyncWorkbook($id, $db);
-        return sheetsRequireWorkbook($id, true, $db);
+        $wb = sheetsRequireWorkbook($id, true, $db);
+        sheetsEmitWorkbookEvent($db, 'workbook.trashed', $wb, $userId);
+        return $wb;
     });
 }
 
@@ -281,7 +289,9 @@ function sheetsRestoreWorkbook(int $id, int $userId, ?PDO $db = null): array
         $db->prepare('UPDATE workbooks SET trashed_at = NULL, updated_by_user_id = :u, updated_at = :n WHERE id = :id')
             ->execute([':u' => $userId, ':n' => sheetsUtcNow(), ':id' => $id]);
         sheetsFtsSyncWorkbook($id, $db);
-        return sheetsRequireWorkbook($id, false, $db);
+        $wb = sheetsRequireWorkbook($id, false, $db);
+        sheetsEmitWorkbookEvent($db, 'workbook.restored', $wb, $userId);
+        return $wb;
     });
 }
 

@@ -45,11 +45,23 @@ class SheetsConflictException extends SheetsDomainException
     }
 }
 
+/** 429 (e.g. proposal.rate_limited). */
+class SheetsRateLimitedException extends SheetsDomainException
+{
+    public function __construct(string $message, string $errorCode = 'proposal.rate_limited', array $details = [])
+    {
+        parent::__construct($message, $errorCode, $details);
+    }
+}
+
 /** Shared API catch block: domain exceptions map to the standard envelope; SheetsApiResponse passes through. */
 function sheetsApiHandleException(Throwable $e): void
 {
     if ($e instanceof SheetsApiResponse) {
         throw $e;
+    }
+    if ($e instanceof SheetsRateLimitedException) {
+        sheetsApiError($e->errorCode, $e->getMessage(), 429, $e->details);
     }
     if ($e instanceof SheetsConflictException) {
         sheetsApiError($e->errorCode, $e->getMessage(), 409, $e->details, $e->extra);
