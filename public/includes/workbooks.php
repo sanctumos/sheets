@@ -279,7 +279,11 @@ function sheetsTrashWorkbook(int $id, int $userId, ?int $expectedVersion = null,
     });
 }
 
-/** Clear trashed_at when the slug is still free (else 409 workbook.slug_exists). Version is unchanged. */
+/**
+ * Clear trashed_at. VISUAL-SPEC §4.3: when another workbook already uses the slug, the workbook is restored as
+ * {slug}-2, {slug}-3 ... (the returned shape carries the new slug). Version is unchanged. The JSON restore API and
+ * the Home `Restore` button share this one behaviour.
+ */
 function sheetsRestoreWorkbook(int $id, int $userId, ?PDO $db = null): array
 {
     $db = $db ?? sheetsGetDb();
@@ -288,15 +292,87 @@ function sheetsRestoreWorkbook(int $id, int $userId, ?PDO $db = null): array
         if ($wb['trashed_at'] === null) {
             throw new SheetsConflictException('Workbook is not in the trash.', 'workbook.not_trashed', ['workbook' => $wb]);
         }
-        if (sheetsWorkbookSlugTaken($wb['slug'], $id, $db)) {
-            throw new SheetsConflictException('Another workbook now uses this slug.', 'workbook.slug_exists');
-        }
-        $db->prepare('UPDATE workbooks SET trashed_at = NULL, updated_by_user_id = :u, updated_at = :n WHERE id = :id')
-            ->execute([':u' => $userId, ':n' => sheetsUtcNow(), ':id' => $id]);
+        $slug = sheetsUniqueSlug($wb['slug'], static fn(string $s): bool => sheetsWorkbookSlugTaken($s, $id, $db));
+        $db->prepare('UPDATE workbooks SET trashed_at = NULL, slug = :s, updated_by_user_id = :u, updated_at = :n WHERE id = :id')
+            ->execute([':s' => $slug, ':u' => $userId, ':n' => sheetsUtcNow(), ':id' => $id]);
         sheetsFtsSyncWorkbook($id, $db);
         $wb = sheetsRequireWorkbook($id, false, $db);
         sheetsEmitWorkbookEvent($db, 'workbook.restored', $wb, $userId);
         return $wb;
+    });
+}
+
+/**
+ * `Delete forever` (VISUAL-SPEC §4.1): permanently remove a workbook that is already in the trash. Tables, columns,
+ * rows, cells, revisions, proposals and per-workbook policies go with it (ON DELETE CASCADE). A live workbook is a
+ * 409 workbook.not_trashed: it must be moved to Trash first. No outbox event (there is no workbook.deleted event).
+ *
+ * @return array the workbook as it was just before deletion
+ */
+function sheetsPurgeWorkbook(int $id, ?PDO $db = null): array
+{
+    $db = $db ?? sheetsGetDb();
+    return sheetsTransaction($db, function () use ($db, $id): array {
+        $wb = sheetsRequireWorkbook($id, true, $db);
+        if ($wb['trashed_at'] === null) {
+            throw new SheetsConflictException('Move the workbook to Trash before deleting it forever.', 'workbook.not_trashed', ['workbook' => $wb]);
+        }
+        $db->prepare('DELETE FROM sheets_fts WHERE workbook_id = CAST(:w AS INTEGER)')->execute([':w' => $id]);
+        $db->prepare('DELETE FROM workbooks WHERE id = :id')->execute([':id' => $id]);
+        return $wb;
+    });
+}
+
+// ---------------------------------------------------------------- admin UI default structure (§4.2, B10)
+
+const SHEETS_UI_DEFAULT_WORKBOOK_TITLE = 'Untitled workbook';
+const SHEETS_UI_DEFAULT_TABLE = 'Table 1';
+const SHEETS_UI_DEFAULT_COLUMN = 'Name';
+
+/**
+ * `+ New workbook` (VISUAL-SPEC §4.2, §0.4 B10): a workbook titled `Untitled workbook` (or $title) holding one
+ * table `Table 1` with one Text column `Name` and one empty row, created in ONE transaction with ONE revision (v1).
+ * This is the admin UI path only: the JSON create-workbook API (sheetsCreateWorkbook) still creates an empty
+ * workbook for agents.
+ *
+ * @return array{workbook: array, table: array, column: array, row: array}
+ */
+function sheetsCreateWorkbookForUi(int $userId, ?string $title = null, ?PDO $db = null): array
+{
+    $db = $db ?? sheetsGetDb();
+    $title = sheetsCleanTitle($title === null || trim($title) === '' ? SHEETS_UI_DEFAULT_WORKBOOK_TITLE : $title);
+    return sheetsTransaction($db, function () use ($db, $title, $userId): array {
+        $slug = sheetsUniqueSlug(sheetsSlugify($title, 'workbook'), static fn(string $s): bool => sheetsWorkbookSlugTaken($s, null, $db));
+        $now = sheetsUtcNow();
+        $db->prepare(
+            'INSERT INTO workbooks (slug, title, version, created_by_user_id, updated_by_user_id, created_at, updated_at)
+             VALUES (:s, :t, 1, :u, :u, :n, :n)'
+        )->execute([':s' => $slug, ':t' => $title, ':u' => $userId, ':n' => $now]);
+        $wbId = (int)$db->lastInsertId();
+        $db->prepare('INSERT INTO sheet_tables (workbook_id, slug, name, sort_order, created_at, updated_at) VALUES (:w, :s, :n, 1, :t, :t)')
+            ->execute([':w' => $wbId, ':s' => sheetsSlugify(SHEETS_UI_DEFAULT_TABLE, 'table'), ':n' => SHEETS_UI_DEFAULT_TABLE, ':t' => $now]);
+        $tableId = (int)$db->lastInsertId();
+        $db->prepare(
+            "INSERT INTO sheet_columns (table_id, slug, name, col_type, options_json, sort_order, formula, created_at, updated_at)
+             VALUES (:t, :s, :n, 'text', :o, 1, NULL, :now, :now)"
+        )->execute([':t' => $tableId, ':s' => sheetsSlugify(SHEETS_UI_DEFAULT_COLUMN, 'column'), ':n' => SHEETS_UI_DEFAULT_COLUMN,
+            ':o' => sheetsEncodeColumnOptions([], null), ':now' => $now]);
+        $columnId = (int)$db->lastInsertId();
+        $db->prepare('INSERT INTO sheet_rows (table_id, sort_order, version, created_at, updated_at) VALUES (:t, 1, 1, :n, :n)')
+            ->execute([':t' => $tableId, ':n' => $now]);
+        $rowId = (int)$db->lastInsertId();
+        $db->prepare("INSERT INTO sheet_cells (row_id, column_id, value_text, created_at, updated_at) VALUES (:r, :c, '', :n, :n)")
+            ->execute([':r' => $rowId, ':c' => $columnId, ':n' => $now]);
+        sheetsCutRevision($wbId, 'Created', $userId, $db);
+        sheetsFtsSyncWorkbook($wbId, $db);
+        $wb = sheetsRequireWorkbook($wbId, false, $db);
+        sheetsEmitWorkbookEvent($db, 'workbook.created', $wb, $userId);
+        return [
+            'workbook' => $wb,
+            'table' => sheetsRequireTable($tableId, $db),
+            'column' => sheetsRequireColumn($columnId, $db),
+            'row' => sheetsRequireRow($rowId, $db),
+        ];
     });
 }
 

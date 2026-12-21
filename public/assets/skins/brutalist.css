@@ -1,0 +1,155 @@
+/* Sanctum Sheets — Brutalist Signal (Docs/Notes/Calendar parity). VISUAL-SPEC §16.
+   Concrete gray, zero radius, no shadows: every layer adds 2px solid --sheet-border-strong (§16.7).
+   Display type is scoped to .page-header__title ONLY: never the grid, headers, footer, tabs, diffs, the drawer or
+   the Home table, and nothing there is uppercase. The grid font is IBM Plex Mono (L13).
+   Fonts: assets/fonts/brutalist.css, loaded only while this skin is active. */
+
+html[data-skin-comp="brutalist"] {
+    /* 16.1 base tokens (1:1 from the Docs skin tokens) */
+    --sheet-bg-app: #d8d8d6;
+    --sheet-bg-surface: #ececea;
+    --sheet-bg-soft: #cfcfcf;
+    --sheet-bg-elevated: #f2f2f0;
+    --sheet-bg-input: #ffffff;
+    --sheet-border-subtle: #000000;
+    --sheet-border-strong: #000000;
+    --sheet-text-primary: #000000;
+    --sheet-text-secondary: #111111;
+    --sheet-text-muted: #333333;
+    --sheet-accent: #000000;
+    --sheet-accent-soft: #c8c8c6;
+    --sheet-accent-hover: #000000;
+    --sheet-on-accent: #ffffff;
+    --sheet-shadow-sm: none;
+    --sheet-shadow-md: none;
+    --sheet-radius: 0;
+    --sheet-radius-sm: 0;
+
+    /* 16.2 ported Docs tokens — the focus "ring" is an outline: 3px solid #000000, offset 2px */
+    --sheet-control-border: #000000;
+    --sheet-focus-ring: none;
+    --sheet-focus-outline: 3px solid #000000;
+    --sheet-link: #0033cc;
+    --sheet-row-selected-bg: #c8c8c6;
+    --sheet-mark-bg: #ffe500;
+    --sheet-code-bg: #dcdcda;
+    --sheet-ok: #006b2e;
+    --sheet-warn: #8a3d00;
+    --sheet-danger: #b00000;
+    --sheet-proposal-rail: #000000;
+    --sheet-diff-add-bg: #c9e8d2;
+    --sheet-diff-add-fg: #004d21;
+    --sheet-diff-del-bg: #f2c9c9;
+    --sheet-diff-del-fg: #8f0000;
+    --sheet-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    /* 16.3 Sheets-only tokens */
+    --sheet-grid-font: "IBM Plex Mono", ui-monospace, monospace;
+    --sheet-grid-size: .8125rem;
+    --sheet-grid-line: #666664;
+    --sheet-header-bg: #dcdcda;
+    --sheet-gutter-bg: var(--sheet-header-bg);
+    --sheet-range-bg: var(--sheet-row-selected-bg);
+    --sheet-cell-active: #000000;
+
+    /* 16.4 option palette (= Calendar --cal-ev-1…6) */
+    --sheet-opt-1: #0033cc;
+    --sheet-opt-2: #d40000;
+    --sheet-opt-3: #007a33;
+    --sheet-opt-4: #b34700;
+    --sheet-opt-5: #7a00cc;
+    --sheet-opt-6: #006b75;
+    --sheet-opt-fill-pct: 18%;
+
+    /* 16.3 geometry (all skins) */
+    --sheet-row-h: 32px;
+    --sheet-header-h: 36px;
+    --sheet-col-w: 160px;
+    --sheet-col-w-min: 64px;
+    --sheet-col-w-max: 480px;
+    --sheet-gutter-w: 48px;
+    --sheet-toolbar-h: 40px;
+    --sheet-footer-h: 32px;
+    --sheet-tabs-h: 40px;
+    --sheet-drawer-w: 420px;
+    --sheet-bottom-bar-h: 56px;
+}
+
+@media (max-width: 767.98px) {
+    html[data-skin-comp="brutalist"] {
+        --sheet-row-h: 44px;
+    }
+}
+
+html[data-skin-comp="brutalist"] body {
+    font-family: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+/* Chrome uses the condensed face; tables and the grid use --sheet-grid-font (IBM Plex Mono). */
+html[data-skin-comp="brutalist"] body {
+    letter-spacing: 0.015em;
+}
+
+/* Display type: page header title only (§16.7). */
+html[data-skin-comp="brutalist"] .page-header__title {
+    font-family: Impact, Haettenschweiler, "Arial Narrow Bold", "Teko", "Barlow Condensed", sans-serif;
+    font-size: clamp(2.4rem, 6vw, 4.4rem);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    line-height: 0.9;
+}
+
+html[data-skin-comp="brutalist"] .page-header__subtitle {
+    font-family: var(--sheet-mono);
+    font-size: 0.78rem;
+    letter-spacing: 0;
+}
+
+html[data-skin-comp="brutalist"] .sheet-brand {
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+/* Guardrail §16.7: the Home table, settings tables and the preview grid at body size, never display type. */
+html[data-skin-comp="brutalist"] .sheet-table,
+html[data-skin-comp="brutalist"] .sheet-skin-preview {
+    font-family: var(--sheet-grid-font);
+    font-size: var(--sheet-grid-size);
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+/* Guardrail §16.7: no shadows, so every layer separation carries a 2px strong border. */
+html[data-skin-comp="brutalist"] .sheet-card,
+html[data-skin-comp="brutalist"] .sheet-skin-card,
+html[data-skin-comp="brutalist"] .sheet-toast,
+html[data-skin-comp="brutalist"] .modal-content,
+html[data-skin-comp="brutalist"] .offcanvas,
+html[data-skin-comp="brutalist"] .dropdown-menu {
+    border: 2px solid var(--sheet-border-strong);
+    box-shadow: none;
+}
+
+html[data-skin-comp="brutalist"] .sheet-navbar {
+    border-bottom: 2px solid var(--sheet-border-strong);
+}
+
+html[data-skin-comp="brutalist"] .btn,
+html[data-skin-comp="brutalist"] .badge,
+html[data-skin-comp="brutalist"] .form-control,
+html[data-skin-comp="brutalist"] .form-select,
+html[data-skin-comp="brutalist"] .nav-tabs .nav-link {
+    border-radius: 0;
+}
+
+html[data-skin-comp="brutalist"] .btn {
+    border-width: 2px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+html[data-skin-comp="brutalist"] .form-control,
+html[data-skin-comp="brutalist"] .form-select {
+    border-width: 2px;
+}

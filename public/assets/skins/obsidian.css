@@ -1,0 +1,118 @@
+/* Sanctum Sheets — Obsidian Focus (Docs/Notes/Calendar parity). VISUAL-SPEC §16.
+   OLED dark (data-bs-theme="dark"), warm cream type, gold accent. Gold is identity, never alarm: errors and stale
+   states use --sheet-warn / --sheet-danger (§16.7). --sheet-row-selected-bg is #231f18 (§16.5 contrast fix,
+   Docs #2d281f). Controls use the solid --sheet-control-border, never the sub-3:1 hairlines.
+   Fonts: assets/fonts/obsidian.css, loaded only while this skin is active. */
+
+html[data-skin-comp="obsidian"] {
+    /* 16.1 base tokens (1:1 from the Docs skin tokens) */
+    --sheet-bg-app: #0a0b0f;
+    --sheet-bg-surface: #14161c;
+    --sheet-bg-soft: #101218;
+    --sheet-bg-elevated: #1a1d24;
+    --sheet-bg-input: #0d1117;
+    --sheet-border-subtle: rgba(242,235,227,.10);
+    --sheet-border-strong: rgba(242,235,227,.20);
+    --sheet-text-primary: #f2ebe3;
+    --sheet-text-secondary: #cfc5b8;
+    --sheet-text-muted: #8f877c;
+    --sheet-accent: #e8a838;
+    --sheet-accent-soft: rgba(232,168,56,.12);
+    --sheet-accent-hover: #f0b84a;
+    --sheet-on-accent: #0a0b0f;
+    --sheet-shadow-sm: 0 1px 2px rgba(0,0,0,.55), 0 7px 18px rgba(0,0,0,.28);
+    --sheet-shadow-md: 0 12px 32px rgba(0,0,0,.55);
+    --sheet-radius: 10px;
+    --sheet-radius-sm: 8px;
+
+    /* 16.2 ported Docs tokens (row-selected-bg: §16.5 contrast fix) */
+    --sheet-control-border: #7a7268;
+    --sheet-focus-ring: 0 0 0 2px #e8a838;
+    --sheet-focus-outline: none;
+    --sheet-link: #8fb3e8;
+    --sheet-row-selected-bg: #231f18;
+    --sheet-mark-bg: #544224;
+    --sheet-code-bg: #0d1117;
+    --sheet-ok: #6fcf8e;
+    --sheet-warn: #e0be7a;
+    --sheet-danger: #ff6b6b;
+    --sheet-proposal-rail: #e8a838;
+    --sheet-diff-add-bg: #16291e;
+    --sheet-diff-add-fg: #8fe0a8;
+    --sheet-diff-del-bg: #2e1719;
+    --sheet-diff-del-fg: #ff9a9a;
+    --sheet-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    /* 16.3 Sheets-only tokens */
+    --sheet-grid-font: "Source Sans 3", system-ui, sans-serif;
+    --sheet-grid-size: .875rem;
+    --sheet-grid-line: #7a7268;
+    --sheet-header-bg: #1a1d24;
+    --sheet-gutter-bg: var(--sheet-header-bg);
+    --sheet-range-bg: var(--sheet-row-selected-bg);
+    --sheet-cell-active: #e8a838;
+
+    /* 16.4 option palette (= Calendar --cal-ev-1…6) */
+    --sheet-opt-1: #8fb3e8;
+    --sheet-opt-2: #e8949a;
+    --sheet-opt-3: #8fcfa6;
+    --sheet-opt-4: #e0be7a;
+    --sheet-opt-5: #b9a2e3;
+    --sheet-opt-6: #86c9c4;
+    --sheet-opt-fill-pct: 24%;
+
+    /* 16.3 geometry (all skins) */
+    --sheet-row-h: 32px;
+    --sheet-header-h: 36px;
+    --sheet-col-w: 160px;
+    --sheet-col-w-min: 64px;
+    --sheet-col-w-max: 480px;
+    --sheet-gutter-w: 48px;
+    --sheet-toolbar-h: 40px;
+    --sheet-footer-h: 32px;
+    --sheet-tabs-h: 40px;
+    --sheet-drawer-w: 420px;
+    --sheet-bottom-bar-h: 56px;
+}
+
+@media (max-width: 767.98px) {
+    html[data-skin-comp="obsidian"] {
+        --sheet-row-h: 44px;
+    }
+}
+
+html[data-skin-comp="obsidian"] body {
+    font-family: "Source Sans 3", system-ui, sans-serif;
+}
+
+html[data-skin-comp="obsidian"] .page-header__title,
+html[data-skin-comp="obsidian"] .sheet-brand,
+html[data-skin-comp="obsidian"] .sheet-login__brand {
+    font-family: "Crimson Pro", Georgia, serif;
+    font-weight: 700;
+    color: var(--sheet-text-primary);
+}
+
+html[data-skin-comp="obsidian"] .page-header__title {
+    font-size: clamp(1.65rem, 3.5vw, 2.1rem);
+}
+
+html[data-skin-comp="obsidian"] .sheet-navbar {
+    background: var(--sheet-bg-soft);
+}
+
+html[data-skin-comp="obsidian"] .sheet-navbar .nav-link.active {
+    border-bottom-color: var(--sheet-accent);
+}
+
+/* Gold is identity (selection), never state. */
+html[data-skin-comp="obsidian"] .sheet-skin-card:has(input:checked) {
+    border-color: var(--sheet-accent);
+}
+
+/* Controls never rely on the hairline borders alone. */
+html[data-skin-comp="obsidian"] .form-control,
+html[data-skin-comp="obsidian"] .form-select,
+html[data-skin-comp="obsidian"] .form-check-input {
+    border-color: var(--sheet-control-border);
+}

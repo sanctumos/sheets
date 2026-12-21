@@ -1,0 +1,1116 @@
+/*
+ * Sanctum Sheets — shared structural styles for the admin shell (ported from Sanctum Docs' docs.css,
+ * --doc-* -> --sheet-*). Contract: docs/VISUAL-SPEC.md §2, §3, §4, §12, §15, §16.
+ * This file consumes ONLY --sheet-* tokens declared by assets/skins/<slug>.css (plus --bs-* bridges): no hard-coded
+ * colours. Breakpoints are mobile-first (Bootstrap 5): <768 (base) · ≥768 · ≥992 · ≥1200.
+ */
+
+/* ------------------------------------------------------------------ geometry + Bootstrap bridge */
+html[data-skin-comp] {
+    --sheet-nav-h: 56px;
+    --sheet-header-h-mobile: 48px;
+
+    --bs-body-bg: var(--sheet-bg-app);
+    --bs-body-color: var(--sheet-text-primary);
+    --bs-secondary-color: var(--sheet-text-muted);
+    --bs-tertiary-bg: var(--sheet-bg-soft);
+    --bs-border-color: var(--sheet-border-subtle);
+    --bs-border-radius: var(--sheet-radius-sm);
+    --bs-border-radius-lg: var(--sheet-radius);
+    --bs-link-color: var(--sheet-link);
+    --bs-link-hover-color: var(--sheet-link);
+    --bs-emphasis-color: var(--sheet-text-primary);
+    --bs-heading-color: var(--sheet-text-primary);
+    --bs-code-color: var(--sheet-text-primary);
+    --bs-highlight-bg: var(--sheet-mark-bg);
+    --bs-highlight-color: var(--sheet-text-primary);
+    --bs-offcanvas-bg: var(--sheet-bg-elevated);
+    --bs-modal-bg: var(--sheet-bg-elevated);
+}
+
+/* ------------------------------------------------------------------ zero horizontal overflow (§3.1) */
+html,
+body {
+    max-width: 100%;
+    overflow-x: clip;
+}
+
+body.sheet-app {
+    background: var(--sheet-bg-app);
+    color: var(--sheet-text-primary);
+    min-height: 100vh;
+    /* room for the mobile bottom bar (§3.2) */
+    padding-bottom: calc(var(--sheet-bottom-bar-h) + env(safe-area-inset-bottom));
+}
+
+body.sheet-app--bare {
+    padding-bottom: 0;
+}
+
+img,
+svg,
+video,
+iframe {
+    max-width: 100%;
+    height: auto;
+}
+
+pre {
+    max-width: 100%;
+    overflow-x: auto;
+    font-family: var(--sheet-mono);
+    font-size: 0.875rem;
+    background: var(--sheet-code-bg);
+    color: var(--sheet-text-primary);
+    padding: 0.75rem 1rem;
+    border-radius: var(--sheet-radius-sm);
+}
+
+code,
+kbd,
+samp {
+    font-family: var(--sheet-mono);
+}
+
+mark {
+    background: var(--sheet-mark-bg);
+    color: var(--sheet-text-primary);
+    padding: 0 0.1em;
+}
+
+a,
+a:hover {
+    color: var(--sheet-link);
+}
+
+.sheet-skip-link {
+    position: absolute;
+    left: 0.5rem;
+    top: 0.5rem;
+    z-index: 2000;
+    padding: 0.4rem 0.75rem;
+    background: var(--sheet-bg-elevated);
+    color: var(--sheet-text-primary);
+    border: 2px solid var(--sheet-control-border);
+}
+
+/* Focus: ring (box-shadow) for most skins; brutalist uses a 3px outline with a 2px offset (§16.2). */
+:where(.sheet-app) :focus-visible {
+    outline: var(--sheet-focus-outline, none);
+    outline-offset: 2px;
+    box-shadow: var(--sheet-focus-ring);
+}
+
+.text-muted,
+.sheet-muted {
+    color: var(--sheet-text-muted) !important;
+}
+
+.sheet-wrap {
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+
+.sheet-ellipsis {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+
+/* ------------------------------------------------------------------ Bootstrap components */
+.btn-primary {
+    --bs-btn-bg: var(--sheet-accent);
+    --bs-btn-border-color: var(--sheet-accent);
+    --bs-btn-color: var(--sheet-on-accent);
+    --bs-btn-hover-bg: var(--sheet-accent-hover);
+    --bs-btn-hover-border-color: var(--sheet-accent-hover);
+    --bs-btn-hover-color: var(--sheet-on-accent);
+    --bs-btn-active-bg: var(--sheet-accent-hover);
+    --bs-btn-active-border-color: var(--sheet-accent-hover);
+    --bs-btn-active-color: var(--sheet-on-accent);
+    --bs-btn-disabled-bg: var(--sheet-accent);
+    --bs-btn-disabled-border-color: var(--sheet-accent);
+    --bs-btn-disabled-color: var(--sheet-on-accent);
+    --bs-btn-focus-box-shadow: var(--sheet-focus-ring);
+}
+
+.btn-outline-primary,
+.btn-outline-secondary {
+    --bs-btn-color: var(--sheet-text-primary);
+    --bs-btn-border-color: var(--sheet-control-border);
+    --bs-btn-bg: transparent;
+    --bs-btn-hover-bg: var(--sheet-accent-soft);
+    --bs-btn-hover-color: var(--sheet-text-primary);
+    --bs-btn-hover-border-color: var(--sheet-control-border);
+    --bs-btn-active-bg: var(--sheet-accent-soft);
+    --bs-btn-active-color: var(--sheet-text-primary);
+    --bs-btn-active-border-color: var(--sheet-control-border);
+    --bs-btn-disabled-color: var(--sheet-text-muted);
+    --bs-btn-disabled-border-color: var(--sheet-control-border);
+    --bs-btn-focus-box-shadow: var(--sheet-focus-ring);
+}
+
+.btn-link {
+    --bs-btn-color: var(--sheet-text-secondary);
+    --bs-btn-hover-color: var(--sheet-text-primary);
+    --bs-btn-active-color: var(--sheet-text-primary);
+    --bs-btn-disabled-color: var(--sheet-text-muted);
+}
+
+.btn-link.sheet-danger-link {
+    --bs-btn-color: var(--sheet-danger);
+    --bs-btn-hover-color: var(--sheet-danger);
+    --bs-btn-active-color: var(--sheet-danger);
+}
+
+.btn-danger {
+    --bs-btn-bg: var(--sheet-danger);
+    --bs-btn-border-color: var(--sheet-danger);
+    --bs-btn-color: var(--sheet-on-accent);
+    --bs-btn-hover-bg: var(--sheet-danger);
+    --bs-btn-hover-border-color: var(--sheet-danger);
+    --bs-btn-hover-color: var(--sheet-on-accent);
+    --bs-btn-active-bg: var(--sheet-danger);
+    --bs-btn-active-border-color: var(--sheet-danger);
+    --bs-btn-active-color: var(--sheet-on-accent);
+}
+
+.form-control,
+.form-select {
+    background-color: var(--sheet-bg-input);
+    color: var(--sheet-text-primary);
+    border-color: var(--sheet-control-border);
+    border-radius: var(--sheet-radius-sm);
+}
+
+.form-control:focus,
+.form-select:focus {
+    background-color: var(--sheet-bg-input);
+    color: var(--sheet-text-primary);
+    border-color: var(--sheet-control-border);
+    box-shadow: var(--sheet-focus-ring);
+}
+
+.form-control::placeholder {
+    color: var(--sheet-text-muted);
+}
+
+.form-check-input {
+    background-color: var(--sheet-bg-input);
+    border-color: var(--sheet-control-border);
+}
+
+.form-check-input:checked {
+    background-color: var(--sheet-accent);
+    border-color: var(--sheet-accent);
+}
+
+.form-label,
+.form-text {
+    color: var(--sheet-text-secondary);
+}
+
+.invalid-feedback,
+.sheet-field-error {
+    color: var(--sheet-danger);
+}
+
+.form-control.is-invalid {
+    border-color: var(--sheet-danger);
+}
+
+.alert.sheet-alert {
+    background: var(--sheet-bg-surface);
+    color: var(--sheet-text-primary);
+    border: 1px solid var(--sheet-control-border);
+    border-left: 4px solid var(--sheet-control-border);
+    border-radius: var(--sheet-radius-sm);
+    overflow-wrap: anywhere;
+}
+
+.alert-success.sheet-alert { border-left-color: var(--sheet-ok); }
+.alert-warning.sheet-alert { border-left-color: var(--sheet-warn); }
+.alert-danger.sheet-alert { border-left-color: var(--sheet-danger); }
+
+.dropdown-menu {
+    --bs-dropdown-bg: var(--sheet-bg-elevated);
+    --bs-dropdown-color: var(--sheet-text-primary);
+    --bs-dropdown-link-color: var(--sheet-text-primary);
+    --bs-dropdown-link-hover-bg: var(--sheet-accent-soft);
+    --bs-dropdown-link-hover-color: var(--sheet-text-primary);
+    --bs-dropdown-link-active-bg: var(--sheet-accent-soft);
+    --bs-dropdown-link-active-color: var(--sheet-text-primary);
+    --bs-dropdown-border-color: var(--sheet-control-border);
+    --bs-dropdown-header-color: var(--sheet-text-muted);
+}
+
+.table {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--sheet-text-primary);
+    --bs-table-border-color: var(--sheet-border-subtle);
+    --bs-table-hover-bg: var(--sheet-accent-soft);
+    --bs-table-hover-color: var(--sheet-text-primary);
+}
+
+.modal-content {
+    background: var(--sheet-bg-elevated);
+    color: var(--sheet-text-primary);
+    border-radius: var(--sheet-radius);
+}
+
+.offcanvas {
+    --bs-offcanvas-bg: var(--sheet-bg-elevated);
+    --bs-offcanvas-color: var(--sheet-text-primary);
+}
+
+.breadcrumb {
+    --bs-breadcrumb-divider-color: var(--sheet-text-muted);
+    --bs-breadcrumb-item-active-color: var(--sheet-text-secondary);
+}
+
+/* ------------------------------------------------------------------ top navbar (§2.4) */
+.sheet-navbar {
+    background: var(--sheet-bg-surface);
+    border-bottom: 1px solid var(--sheet-border-strong);
+    min-height: var(--sheet-header-h-mobile);
+    height: var(--sheet-header-h-mobile);
+    padding-top: 0;
+    padding-bottom: 0;
+    --bs-navbar-color: var(--sheet-text-secondary);
+    --bs-navbar-hover-color: var(--sheet-text-primary);
+    --bs-navbar-active-color: var(--sheet-text-primary);
+    --bs-navbar-brand-color: var(--sheet-text-primary);
+    --bs-navbar-brand-hover-color: var(--sheet-text-primary);
+}
+
+.sheet-navbar .container-fluid {
+    flex-wrap: nowrap;
+    min-width: 0;
+    gap: 0.5rem;
+}
+
+.sheet-navbar .nav-link {
+    font-weight: 600;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+}
+
+.sheet-navbar .nav-link.active {
+    color: var(--sheet-text-primary);
+    border-bottom-color: var(--sheet-accent);
+}
+
+.sheet-brand {
+    font-weight: 700;
+    white-space: nowrap;
+    margin-right: 0;
+}
+
+.sheet-brand__mark {
+    color: var(--sheet-accent);
+}
+
+/* < 768px: a 48px header with the glyph and page title only (§2.4). */
+.sheet-brand__name {
+    display: none;
+}
+
+.sheet-navbar__title {
+    flex: 1 1 auto;
+    font-weight: 600;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--sheet-text-primary);
+}
+
+.sheet-navbar__nav {
+    display: none;
+}
+
+.sheet-search-btn {
+    white-space: nowrap;
+    margin: 0 auto;
+}
+
+.sheet-kbd {
+    background: var(--sheet-code-bg);
+    color: var(--sheet-text-secondary);
+    border: 1px solid var(--sheet-border-subtle);
+    font-size: 0.75em;
+    padding: 0.05em 0.35em;
+    border-radius: var(--sheet-radius-sm);
+}
+
+.sheet-nav-badge {
+    background: var(--sheet-accent);
+    color: var(--sheet-on-accent);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.72rem;
+    vertical-align: 0.1em;
+}
+
+.sheet-nav-badge[hidden] {
+    display: none !important;
+}
+
+/* ------------------------------------------------------------------ page chrome */
+.sheet-main {
+    min-width: 0;
+}
+
+.sheet-page {
+    width: 100%;
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 1rem clamp(16px, 4vw, 48px) 2rem;
+    min-width: 0;
+}
+
+.sheet-flashes {
+    padding-bottom: 0;
+}
+
+.page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: 0.5rem 0 1rem;
+}
+
+.page-header > * {
+    min-width: 0;
+}
+
+.page-header__title {
+    margin: 0;
+    font-size: clamp(1.5rem, 3.5vw, 2rem);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.page-header__subtitle {
+    margin: 0.25rem 0 0;
+    color: var(--sheet-text-muted);
+}
+
+.page-header__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.sheet-breadcrumb {
+    margin-bottom: 0.25rem;
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+}
+
+.sheet-card {
+    background: var(--sheet-bg-surface);
+    color: var(--sheet-text-primary);
+    border: 1px solid var(--sheet-border-strong);
+    border-radius: var(--sheet-radius);
+    box-shadow: var(--sheet-shadow-sm);
+    min-width: 0;
+}
+
+.sheet-card__body {
+    padding: clamp(14px, 3vw, 24px);
+}
+
+.sheet-section {
+    margin-bottom: 1.75rem;
+    min-width: 0;
+}
+
+.sheet-section-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin: 0 0 0.75rem;
+}
+
+.sheet-empty {
+    color: var(--sheet-text-muted);
+    margin: 0;
+}
+
+/* Settings tab bar (§12): real links, wraps rather than overflowing. */
+.sheet-settings-tabs {
+    --bs-nav-tabs-border-color: var(--sheet-border-strong);
+    --bs-nav-tabs-link-active-bg: var(--sheet-bg-surface);
+    --bs-nav-tabs-link-active-color: var(--sheet-text-primary);
+    --bs-nav-tabs-link-active-border-color: var(--sheet-control-border) var(--sheet-control-border) var(--sheet-bg-surface);
+    --bs-nav-link-color: var(--sheet-text-secondary);
+    --bs-nav-link-hover-color: var(--sheet-text-primary);
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+.sheet-settings-tabs .nav-link {
+    white-space: nowrap;
+}
+
+.sheet-settings-tabs .nav-link.active {
+    font-weight: 700;
+}
+
+/* ------------------------------------------------------------------ tables (folder page, trash, settings) */
+.sheet-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.sheet-table {
+    margin-bottom: 0;
+    table-layout: fixed;
+    width: 100%;
+}
+
+.sheet-table td,
+.sheet-table th {
+    overflow-wrap: anywhere;
+    vertical-align: middle;
+}
+
+.sheet-table th {
+    color: var(--sheet-text-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.sheet-table .sheet-col-num {
+    width: 4.5rem;
+    padding-right: 1rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.sheet-table .sheet-col-date {
+    width: 8.5rem;
+    color: var(--sheet-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.sheet-table .sheet-col-by {
+    width: 10rem;
+}
+
+.sheet-table .sheet-col-actions {
+    width: 15rem;
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* < 768px: Title keeps the room; By and secondary columns drop, actions wrap under each other. */
+@media (max-width: 767.98px) {
+    .sheet-table .sheet-col-by,
+    .sheet-table .sheet-col-hide-sm {
+        display: none;
+    }
+
+    .sheet-table .sheet-col-date {
+        width: 5.75rem;
+        font-size: 0.8rem;
+    }
+
+    .sheet-table .sheet-col-num {
+        width: 3.75rem;
+        padding-right: 0.75rem;
+    }
+
+    .sheet-table .sheet-col-actions {
+        width: 7.5rem;
+        white-space: normal;
+    }
+
+    .sheet-table .sheet-col-actions .sheet-inline-form,
+    .sheet-table .sheet-col-actions > .btn {
+        display: block;
+        margin-bottom: 0.25rem;
+    }
+}
+
+.sheet-path {
+    color: var(--sheet-text-muted);
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+}
+
+.sheet-agent-chip {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0 0.45rem;
+    border: 1px solid var(--sheet-control-border);
+    border-radius: 999px;
+    color: var(--sheet-text-secondary);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    vertical-align: 0.05em;
+    white-space: nowrap;
+}
+
+/* Trash (§4.1) */
+#sheet-trash .sheet-section-title {
+    color: var(--sheet-text-secondary);
+}
+
+.sheet-inline-form {
+    display: inline;
+    margin: 0;
+}
+
+/* ------------------------------------------------------------------ Appearance: skin cards (§12) */
+.sheet-skin-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+    gap: 1rem;
+}
+
+.sheet-skin-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.85rem;
+    background: var(--sheet-bg-surface);
+    border: 1px solid var(--sheet-control-border);
+    border-radius: var(--sheet-radius);
+    cursor: pointer;
+    min-width: 0;
+}
+
+.sheet-skin-card:has(input:checked) {
+    outline: 2px solid var(--sheet-accent);
+    outline-offset: 1px;
+}
+
+.sheet-skin-card__head {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.sheet-skin-card__name {
+    font-weight: 700;
+}
+
+.sheet-skin-card__desc {
+    color: var(--sheet-text-muted);
+    font-size: 0.85rem;
+}
+
+/* The mini-preview re-declares that skin's --sheet-* tokens inline, so it renders in its own palette. */
+.sheet-skin-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.6rem;
+    background: var(--sheet-bg-app);
+    color: var(--sheet-text-primary);
+    border: 1px solid var(--sheet-border-strong);
+    border-radius: var(--sheet-radius-sm);
+    min-width: 0;
+    overflow: hidden;
+}
+
+/* Share accent row */
+.sheet-accent-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+/* Webhooks */
+.sheet-status-pill {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: center;
+    padding: 0.1rem 0.55rem;
+    border: 1px solid var(--sheet-control-border);
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--sheet-text-secondary);
+    white-space: nowrap;
+}
+
+.sheet-status-pill[data-state="ok"] { border-color: var(--sheet-ok); color: var(--sheet-ok); }
+.sheet-status-pill[data-state="error"] { border-color: var(--sheet-danger); color: var(--sheet-danger); }
+
+.sheet-secret {
+    display: block;
+    font-family: var(--sheet-mono);
+    background: var(--sheet-code-bg);
+    color: var(--sheet-text-primary);
+    padding: 0.5rem 0.75rem;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+
+.sheet-events {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+}
+
+/* ------------------------------------------------------------------ login */
+.sheet-login {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem 1rem;
+}
+
+.sheet-login__card {
+    width: 100%;
+    max-width: 400px;
+}
+
+.sheet-login__brand {
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+}
+
+/* ------------------------------------------------------------------ mobile bottom bar (§3.2) */
+#sheet-bottom-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1020;
+    display: flex;
+    justify-content: space-around;
+    align-items: stretch;
+    height: calc(var(--sheet-bottom-bar-h) + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--sheet-bg-surface);
+    border-top: 1px solid var(--sheet-border-strong);
+}
+
+#sheet-bottom-bar[data-keyboard="1"] {
+    display: none;
+}
+
+#sheet-bottom-bar [data-bb] {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: var(--sheet-text-secondary);
+    text-decoration: none;
+    line-height: 1.1;
+}
+
+#sheet-bottom-bar [data-bb][aria-disabled="true"] {
+    color: var(--sheet-text-muted);
+    pointer-events: none;
+}
+
+.sheet-bb__icon {
+    font-size: 1.15rem;
+}
+
+.sheet-bb__label {
+    font-size: 0.75rem;
+}
+
+/* 6px accent dot on Menu while proposals are pending (§3.2). */
+#sheet-bottom-bar [data-bb="menu"][data-pending-dot="1"]::after {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: calc(50% + 8px);
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--sheet-accent);
+}
+
+#sheet-menu-sheet {
+    --bs-offcanvas-height: auto;
+    border-top: 2px solid var(--sheet-border-strong);
+}
+
+#sheet-menu-sheet .nav-link {
+    color: var(--sheet-text-primary);
+    font-weight: 600;
+    padding: 0.6rem 0.25rem;
+}
+
+#sheet-menu-sheet .nav-link[aria-current="page"] {
+    text-decoration: underline;
+    text-decoration-color: var(--sheet-accent);
+    text-decoration-thickness: 2px;
+}
+
+/* ------------------------------------------------------------------ toast (#sheet-toast) */
+.sheet-toast-stack {
+    position: fixed;
+    left: 16px;
+    bottom: calc(16px + var(--sheet-bottom-bar-h) + env(safe-area-inset-bottom));
+    z-index: 1090;
+    max-width: calc(100vw - 32px);
+}
+
+.sheet-toast {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    background: var(--sheet-bg-elevated);
+    color: var(--sheet-text-primary);
+    border: 1px solid var(--sheet-control-border);
+    border-radius: var(--sheet-radius-sm);
+    padding: 0.5rem 0.75rem;
+    box-shadow: var(--sheet-shadow-md);
+    overflow-wrap: anywhere;
+}
+
+.sheet-toast__undo {
+    font-weight: 700;
+    color: var(--sheet-link);
+}
+
+/* ------------------------------------------------------------------ command palette (§15, §3.1 rule 5) */
+#cmdk-modal .modal-header {
+    gap: 0.5rem;
+}
+
+/* ================================================================== ≥ 768px */
+@media (min-width: 768px) {
+    body.sheet-app {
+        padding-bottom: 0;
+    }
+
+    #sheet-bottom-bar {
+        display: none;
+    }
+
+    .sheet-navbar {
+        min-height: var(--sheet-nav-h);
+        height: auto;
+    }
+
+    .sheet-brand__name {
+        display: inline;
+    }
+
+    .sheet-navbar__nav {
+        display: flex;
+        flex: 1 1 auto;
+        align-items: center;
+        gap: 0.5rem;
+        min-width: 0;
+    }
+
+    .sheet-navbar__title {
+        display: none;
+    }
+
+    .sheet-toast-stack {
+        bottom: 24px;
+    }
+
+}
+
+/* ------------------------------------------------------------------ motion (§16.7): no transitions under reduced motion; no pulse or bounce anywhere */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after,
+    #sheet-menu-sheet,
+    .offcanvas,
+    .modal,
+    .modal-dialog,
+    .modal-backdrop,
+    .sheet-toast,
+    .sheet-companion-bubble {
+        transition: none !important;
+        animation: none !important;
+    }
+}
+
+/* Webhook endpoints: a wide table that scrolls inside its own box on narrow screens (§3.1). */
+#webhook-list {
+    min-width: 640px;
+}
+
+/* ================================================================== Sheets shell additions (P5-1) */
+
+/* The companion bubble (P5-4) can never cover a grid, a footer aggregate, Accept or a confirm button (§2.2). */
+body[data-sheet-overlay="open"] .sheet-companion-bubble,
+body[data-sheet-mode="grid"] .sheet-companion-bubble {
+    display: none;
+}
+
+/* Top nav ≥ 768px: `Sheets · Proposals (n) · Agents` · [Search ⌘K] · `⚙ Settings` (§2.4). */
+.sheet-nav-main .nav-link,
+.sheet-nav-end .nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.sheet-nav-end {
+    flex: none;
+}
+
+#cmdk-modal .modal-body {
+    min-height: 8rem;
+}
+
+.cmdk-group {
+    margin: 0.5rem 0 0.25rem;
+    color: var(--sheet-text-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.cmdk-option {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.45rem 0.6rem;
+    border-radius: var(--sheet-radius-sm);
+    border: 1px solid transparent;
+    cursor: pointer;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* The active option: fill + 1px active border + aria-selected (never colour alone). */
+.cmdk-option[aria-selected="true"] {
+    background: var(--sheet-range-bg);
+    border-color: var(--sheet-cell-active);
+}
+
+.cmdk-option__title {
+    font-weight: 600;
+    color: var(--sheet-text-primary);
+}
+
+.cmdk-option__meta {
+    color: var(--sheet-text-muted);
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.cmdk-empty {
+    margin: 0.25rem 0 0.5rem;
+}
+
+/* Home (§4.1): the whole row is a link (the title link stretches over the row). No stamp frames on rows (§16.7). */
+.sheet-home-table tr.sheet-wb-row {
+    position: relative;
+}
+
+.sheet-row-link {
+    font-weight: 600;
+    color: var(--sheet-text-primary);
+    text-decoration: none;
+}
+
+.sheet-row-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.sheet-row-link:hover {
+    text-decoration: underline;
+}
+
+.sheet-home-table tr.sheet-wb-row:hover > td,
+.sheet-home-table tr.sheet-wb-row:focus-within > td {
+    background: var(--sheet-row-selected-bg);
+}
+
+.sheet-table .sheet-col-num,
+.sheet-table .sheet-col-date {
+    white-space: nowrap;
+}
+
+.sheet-by {
+    color: var(--sheet-text-secondary);
+}
+
+.page-header__actions--start {
+    margin-top: 0.75rem;
+}
+
+.sheet-danger-link {
+    color: var(--sheet-danger);
+}
+
+/* Option chips (§16.4): the slot tint (color-mix with the surface), a 1px slot border, primary text. */
+.sheet-opt {
+    --sheet-opt-c: var(--sheet-opt-1);
+    display: inline-block;
+    max-width: 100%;
+    padding: 0 0.45rem;
+    border: 1px solid var(--sheet-opt-c);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--sheet-opt-c) var(--sheet-opt-fill-pct), var(--sheet-bg-surface));
+    color: var(--sheet-text-primary);
+    line-height: 1.45;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+}
+
+.sheet-opt[data-slot="2"] { --sheet-opt-c: var(--sheet-opt-2); }
+.sheet-opt[data-slot="3"] { --sheet-opt-c: var(--sheet-opt-3); }
+.sheet-opt[data-slot="4"] { --sheet-opt-c: var(--sheet-opt-4); }
+.sheet-opt[data-slot="5"] { --sheet-opt-c: var(--sheet-opt-5); }
+.sheet-opt[data-slot="6"] { --sheet-opt-c: var(--sheet-opt-6); }
+
+/* Appearance mini-preview (§12): header letters + type glyphs, two grid rows (one chip, one number), the active-cell
+   outline, a footer Sum, one `+` and one `−` diff cell. It re-declares that skin's --sheet-* tokens inline. */
+.sheet-skin-preview {
+    display: flex;
+    flex-direction: column;
+    background: var(--sheet-bg-surface);
+    color: var(--sheet-text-primary);
+    border: 1px solid var(--sheet-grid-line);
+    border-radius: var(--sheet-radius-sm);
+    font-family: var(--sheet-grid-font);
+    font-size: 0.75rem;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.sheet-pv-row {
+    display: grid;
+    grid-template-columns: 1.6rem repeat(3, minmax(0, 1fr));
+    min-width: 0;
+}
+
+.sheet-pv-cell,
+.sheet-pv-gutter {
+    min-width: 0;
+    padding: 0.15rem 0.3rem;
+    border-right: 1px solid var(--sheet-grid-line);
+    border-bottom: 1px solid var(--sheet-grid-line);
+    line-height: 1.5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sheet-pv-row > :last-child {
+    border-right: 0;
+}
+
+.sheet-pv-foot > * {
+    border-bottom: 0;
+}
+
+.sheet-pv-head > *,
+.sheet-pv-gutter,
+.sheet-pv-foot > * {
+    background: var(--sheet-header-bg);
+}
+
+.sheet-pv-gutter,
+.sheet-pv-letter,
+.sheet-pv-label,
+.sheet-pv-foot > * {
+    color: var(--sheet-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.sheet-pv-gutter {
+    text-align: center;
+}
+
+.sheet-pv-row--range > .sheet-pv-cell {
+    background: var(--sheet-range-bg);
+}
+
+/* The active cell's letter and number: bold on the range fill (never colour alone, §16.3). */
+.sheet-pv-letter--active,
+.sheet-pv-gutter--active {
+    font-weight: 700;
+    color: var(--sheet-text-primary);
+}
+
+.sheet-pv-gutter--active {
+    background: var(--sheet-range-bg);
+}
+
+.sheet-pv-cell--active {
+    outline: 2px solid var(--sheet-cell-active);
+    outline-offset: -2px;
+}
+
+.sheet-pv-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.sheet-pv-diff[data-op="add"] {
+    background: var(--sheet-diff-add-bg);
+    color: var(--sheet-diff-add-fg);
+}
+
+.sheet-pv-diff[data-op="del"] {
+    background: var(--sheet-diff-del-bg);
+    color: var(--sheet-diff-del-fg);
+    text-decoration: line-through;
+}
+
+.sheet-accent-input {
+    width: 8rem;
+    font-family: var(--sheet-mono);
+}
+
+.sheet-account {
+    gap: 0.5rem;
+}
+
+/* Workbook thin shell (P5-1; the §5 grid is P5-2). */
+.sheet-workbook-title {
+    font-size: clamp(1.35rem, 3vw, 1.75rem);
+    font-weight: 700;
+    margin: 0 0 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+/* The muted "In Trash · Restore" banner (§4.3). */
+.sheet-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem;
+    margin-bottom: 1rem;
+    padding: 0.5rem 0.75rem;
+    background: var(--sheet-bg-soft);
+    color: var(--sheet-text-secondary);
+    border: 1px solid var(--sheet-control-border);
+    border-radius: var(--sheet-radius-sm);
+}
+
+/* #cmdk-modal is full-screen below 768px (modal-fullscreen-md-down) and min(640px, 100vw − 32px) above (§3.1 rule 5). */
+@media (min-width: 768px) {
+    #cmdk-modal .modal-dialog {
+        width: min(640px, calc(100vw - 32px));
+        max-width: none;
+    }
+}

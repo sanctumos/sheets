@@ -194,16 +194,26 @@ final class WorkbooksTablesTest extends TestCase
         $this->assertArrayNotHasKey('rows', sheetsGetWorkbookStructure($a['id'], false, false, $this->db)['tables'][0]);
     }
 
-    public function testRestoreWorkbookRefusesWhenSlugWasTaken(): void
+    public function testRestoreWorkbookWithATakenSlugBecomesDashTwo(): void
     {
-        // Build a DB whose workbooks table lacks the UNIQUE(slug) constraint to reach the defensive 409.
-        $db = new PDO('sqlite::memory:');
-        $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
-        $db->exec("CREATE TABLE workbooks (id INTEGER PRIMARY KEY, slug TEXT, title TEXT, version INTEGER, locked_by INTEGER, lock_expires_at TEXT,
-                   created_by_user_id INTEGER, updated_by_user_id INTEGER, created_at TEXT, updated_at TEXT, trashed_at TEXT)");
-        $db->exec("INSERT INTO workbooks VALUES (1, 'dup', 'A', 1, NULL, NULL, 1, 1, 't', 't', '2026-01-01T00:00:00Z'), (2, 'dup', 'B', 1, NULL, NULL, 1, 1, 't', 't', NULL)");
-        $this->assertSame('workbook.slug_exists', $this->code(fn () => sheetsRestoreWorkbook(1, 1, $db)));
+        // VISUAL-SPEC §4.3: Restore appends -2, -3 ... when a live workbook already uses the slug. The shipped schema
+        // keeps slugs globally UNIQUE, so rebuild `workbooks` without that constraint to reach the collision.
+        $db = $this->memDb();
+        $db->exec('PRAGMA foreign_keys = OFF');
+        $sql = (string)$db->query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'workbooks'")->fetchColumn();
+        $db->exec('DROP TABLE workbooks');
+        $db->exec(str_replace('slug TEXT NOT NULL UNIQUE', 'slug TEXT NOT NULL', $sql));
+        $db->exec("INSERT INTO users (id, username, email, display_name, password_hash, created_at, updated_at) VALUES (1, 'u', 'u@example.com', 'U', 'x', 't', 't')");
+        $db->exec("INSERT INTO workbooks (id, slug, title, version, created_by_user_id, updated_by_user_id, created_at, updated_at, trashed_at) VALUES
+                   (1, 'dup', 'A', 1, 1, 1, 't', 't', '2026-01-01T00:00:00Z'), (2, 'dup', 'B', 1, 1, 1, 't', 't', NULL),
+                   (3, 'dup-2', 'C', 1, 1, 1, 't', 't', NULL), (4, 'free', 'D', 1, 1, 1, 't', 't', '2026-01-01T00:00:00Z'),
+                   (5, 'solo', 'E', 1, 1, 1, 't', 't', '2026-01-01T00:00:00Z'), (6, 'solo', 'F', 1, 1, 1, 't', 't', NULL)");
+        $this->assertSame('solo-2', sheetsRestoreWorkbook(5, 1, $db)['slug'], 'one collision -> -2');
+        $restored = sheetsRestoreWorkbook(1, 1, $db);
+        $this->assertSame('dup-3', $restored['slug'], 'dup and dup-2 are taken');
+        $this->assertNull($restored['trashed_at']);
+        $this->assertSame(1, $restored['version'], 'restore never bumps the version');
+        $this->assertSame('free', sheetsRestoreWorkbook(4, 1, $db)['slug'], 'a free slug is kept');
     }
 
     // ------------------------------------------------------------ lease

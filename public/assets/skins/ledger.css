@@ -1,0 +1,140 @@
+/* Sanctum Sheets — Ledger & Ink (Docs/Notes/Calendar parity). VISUAL-SPEC §16.
+   Cream paper, editorial serif on titles and prose only: the grid uses IBM Plex Sans (L13), never Crimson Pro.
+   Black accent: never used for status, diff, chip or selection colour (§16.7). Hairline borders are below 3:1,
+   so controls use --sheet-control-border and cells --sheet-grid-line (§16.5).
+   Fonts: assets/fonts/ledger.css (Crimson Pro + IBM Plex Sans + IBM Plex Mono). */
+
+html[data-skin-comp="ledger"] {
+    /* 16.1 base tokens (1:1 from the Docs skin tokens) */
+    --sheet-bg-app: #faf6ef;
+    --sheet-bg-surface: #fffdf8;
+    --sheet-bg-soft: #f5f0e6;
+    --sheet-bg-elevated: #fffdf8;
+    --sheet-bg-input: #ffffff;
+    --sheet-border-subtle: rgba(26,24,20,.14);
+    --sheet-border-strong: rgba(26,24,20,.28);
+    --sheet-text-primary: #1a1814;
+    --sheet-text-secondary: #3d3830;
+    --sheet-text-muted: #6b6458;
+    --sheet-accent: #1a1814;
+    --sheet-accent-soft: #efe9dc;
+    --sheet-accent-hover: #000000;
+    --sheet-on-accent: #fffdf8;
+    --sheet-shadow-sm: 0 1px 2px rgba(26,24,20,.08), 0 5px 14px rgba(26,24,20,.05);
+    --sheet-shadow-md: 0 2px 4px rgba(26,24,20,.1), 0 8px 20px rgba(26,24,20,.06);
+    --sheet-radius: 0;
+    --sheet-radius-sm: 0;
+
+    /* 16.2 ported Docs tokens */
+    --sheet-control-border: #8a8173;
+    --sheet-focus-ring: 0 0 0 2px #1a1814;
+    --sheet-focus-outline: none;
+    --sheet-link: #2b4c7e;
+    --sheet-row-selected-bg: #efe9dc;
+    --sheet-mark-bg: #f1e2a6;
+    --sheet-code-bg: #f5f0e6;
+    --sheet-ok: #2f5d3a;
+    --sheet-warn: #7a5600;
+    --sheet-danger: #9b1c1c;
+    --sheet-proposal-rail: #2b4c7e;
+    --sheet-diff-add-bg: #e9efe1;
+    --sheet-diff-add-fg: #2f5d3a;
+    --sheet-diff-del-bg: #f5e4e1;
+    --sheet-diff-del-fg: #8a1a1a;
+    --sheet-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    /* 16.3 Sheets-only tokens */
+    --sheet-grid-font: "IBM Plex Sans", system-ui, sans-serif;
+    --sheet-grid-size: .875rem;
+    --sheet-grid-line: #8a8173;
+    --sheet-header-bg: #f5f0e6;
+    --sheet-gutter-bg: var(--sheet-header-bg);
+    --sheet-range-bg: var(--sheet-row-selected-bg);
+    --sheet-cell-active: #1a1814;
+
+    /* 16.4 option palette (= Calendar --cal-ev-1…6) */
+    --sheet-opt-1: #2b4c7e;
+    --sheet-opt-2: #7a2840;
+    --sheet-opt-3: #4a6b3a;
+    --sheet-opt-4: #8a6200;
+    --sheet-opt-5: #6b3a5e;
+    --sheet-opt-6: #4a5866;
+    --sheet-opt-fill-pct: 12%;
+
+    /* 16.3 geometry (all skins) */
+    --sheet-row-h: 32px;
+    --sheet-header-h: 36px;
+    --sheet-col-w: 160px;
+    --sheet-col-w-min: 64px;
+    --sheet-col-w-max: 480px;
+    --sheet-gutter-w: 48px;
+    --sheet-toolbar-h: 40px;
+    --sheet-footer-h: 32px;
+    --sheet-tabs-h: 40px;
+    --sheet-drawer-w: 420px;
+    --sheet-bottom-bar-h: 56px;
+}
+
+@media (max-width: 767.98px) {
+    html[data-skin-comp="ledger"] {
+        --sheet-row-h: 44px;
+    }
+}
+
+html[data-skin-comp="ledger"] body {
+    font-family: "Crimson Pro", Georgia, serif;
+}
+
+html[data-skin-comp="ledger"] body {
+    font-size: 1.05rem;
+}
+
+html[data-skin-comp="ledger"] .page-header__title,
+html[data-skin-comp="ledger"] .sheet-brand,
+html[data-skin-comp="ledger"] .sheet-login__brand {
+    font-family: "Crimson Pro", Georgia, serif;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+html[data-skin-comp="ledger"] .page-header__title {
+    font-size: clamp(1.75rem, 4vw, 2.4rem);
+}
+
+html[data-skin-comp="ledger"] .page-header__subtitle {
+    font-style: italic;
+    color: var(--sheet-text-secondary);
+}
+
+/* Ruled-ledger feel: double rule under the nav, square everything. */
+html[data-skin-comp="ledger"] .sheet-navbar {
+    border-bottom: 3px double var(--sheet-border-strong);
+}
+
+html[data-skin-comp="ledger"] .sheet-navbar .nav-link.active {
+    border-bottom-color: var(--sheet-accent);
+}
+
+html[data-skin-comp="ledger"] .btn,
+html[data-skin-comp="ledger"] .badge,
+html[data-skin-comp="ledger"] .form-control,
+html[data-skin-comp="ledger"] .form-select,
+html[data-skin-comp="ledger"] .nav-tabs .nav-link {
+    border-radius: 0;
+}
+
+html[data-skin-comp="ledger"] .sheet-nav-badge {
+    border-radius: 999px;
+}
+
+html[data-skin-comp="ledger"] .sheet-section-title {
+    border-bottom: 1px solid var(--sheet-border-subtle);
+    padding-bottom: 0.35rem;
+}
+
+/* L13: tables, the grid sample and the mini-preview use the sans grid font, never the serif. */
+html[data-skin-comp="ledger"] .sheet-table,
+html[data-skin-comp="ledger"] .sheet-skin-preview {
+    font-family: var(--sheet-grid-font);
+    font-size: .9375rem;
+}

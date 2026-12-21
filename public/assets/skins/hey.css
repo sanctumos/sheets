@@ -1,0 +1,148 @@
+/* Sanctum Sheets — HEY Bold (Docs/Notes/Calendar parity). VISUAL-SPEC §16.
+   High contrast, stamp frames on cards, modals, the drawer and buttons — never on cells, rows, headers, chips or
+   tabs (§16.7). Electric blue accent. Fonts: assets/fonts/hey.css, loaded only while this skin is active. */
+
+html[data-skin-comp="hey"] {
+    /* 16.1 base tokens (1:1 from the Docs skin tokens) */
+    --sheet-bg-app: #e9edf3;
+    --sheet-bg-surface: #ffffff;
+    --sheet-bg-soft: #ffffff;
+    --sheet-bg-elevated: #ffffff;
+    --sheet-bg-input: #ffffff;
+    --sheet-border-subtle: #000000;
+    --sheet-border-strong: #000000;
+    --sheet-text-primary: #000000;
+    --sheet-text-secondary: #111111;
+    --sheet-text-muted: #444444;
+    --sheet-accent: #0047ff;
+    --sheet-accent-soft: #e8f0ff;
+    --sheet-accent-hover: #0036cc;
+    --sheet-on-accent: #ffffff;
+    --sheet-shadow-sm: 2px 2px 0 rgba(0,0,0,.12);
+    --sheet-shadow-md: 3px 3px 0 rgba(0,0,0,.14);
+    --sheet-radius: 12px;
+    --sheet-radius-sm: 8px;
+
+    /* 16.2 ported Docs tokens */
+    --sheet-control-border: #000000;
+    --sheet-focus-ring: 0 0 0 3px #e8f0ff, 0 0 0 5px #0047ff;
+    --sheet-focus-outline: none;
+    --sheet-link: #0047ff;
+    --sheet-row-selected-bg: #e8f0ff;
+    --sheet-mark-bg: #fff1a8;
+    --sheet-code-bg: #f3f5f8;
+    --sheet-ok: #0a7a3d;
+    --sheet-warn: #8a5300;
+    --sheet-danger: #c8102e;
+    --sheet-proposal-rail: #0047ff;
+    --sheet-diff-add-bg: #e6f4ea;
+    --sheet-diff-add-fg: #0a5c2e;
+    --sheet-diff-del-bg: #fde8ea;
+    --sheet-diff-del-fg: #a10e25;
+    --sheet-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    /* 16.3 Sheets-only tokens */
+    --sheet-grid-font: "IBM Plex Sans", system-ui, sans-serif;
+    --sheet-grid-size: .875rem;
+    --sheet-grid-line: #858585;
+    --sheet-header-bg: #f3f5f8;
+    --sheet-gutter-bg: var(--sheet-header-bg);
+    --sheet-range-bg: var(--sheet-row-selected-bg);
+    --sheet-cell-active: #0047ff;
+
+    /* 16.4 option palette (= Calendar --cal-ev-1…6) */
+    --sheet-opt-1: #0047ff;
+    --sheet-opt-2: #d1242f;
+    --sheet-opt-3: #16804f;
+    --sheet-opt-4: #b35c00;
+    --sheet-opt-5: #6e3ad6;
+    --sheet-opt-6: #00777a;
+    --sheet-opt-fill-pct: 14%;
+
+    /* 16.3 geometry (all skins) */
+    --sheet-row-h: 32px;
+    --sheet-header-h: 36px;
+    --sheet-col-w: 160px;
+    --sheet-col-w-min: 64px;
+    --sheet-col-w-max: 480px;
+    --sheet-gutter-w: 48px;
+    --sheet-toolbar-h: 40px;
+    --sheet-footer-h: 32px;
+    --sheet-tabs-h: 40px;
+    --sheet-drawer-w: 420px;
+    --sheet-bottom-bar-h: 56px;
+}
+
+@media (max-width: 767.98px) {
+    html[data-skin-comp="hey"] {
+        --sheet-row-h: 44px;
+    }
+}
+
+html[data-skin-comp="hey"] body {
+    font-family: "IBM Plex Sans", system-ui, sans-serif;
+}
+
+html[data-skin-comp="hey"] .page-header__title,
+html[data-skin-comp="hey"] .sheet-brand,
+html[data-skin-comp="hey"] .sheet-login__brand {
+    font-family: "Fraunces", Georgia, serif;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+html[data-skin-comp="hey"] .page-header__title {
+    font-size: clamp(1.75rem, 4vw, 2.4rem);
+    line-height: 1.05;
+}
+
+html[data-skin-comp="hey"] .sheet-navbar {
+    border-bottom: 2px solid var(--sheet-border-strong);
+}
+
+html[data-skin-comp="hey"] .sheet-navbar .nav-link.active {
+    border-bottom: 3px solid var(--sheet-accent);
+}
+
+/* Stamp frames: cards, modals, sheets, skin cards, toasts (§16.7). */
+html[data-skin-comp="hey"] .sheet-card,
+html[data-skin-comp="hey"] .sheet-skin-card,
+html[data-skin-comp="hey"] .sheet-toast,
+html[data-skin-comp="hey"] .modal-content {
+    border: 2px solid var(--sheet-border-strong);
+    box-shadow: var(--sheet-shadow-sm);
+}
+
+html[data-skin-comp="hey"] .offcanvas {
+    box-shadow: var(--sheet-shadow-md);
+}
+
+/* Buttons: pill, 2px frame. */
+html[data-skin-comp="hey"] .btn-primary,
+html[data-skin-comp="hey"] .btn-outline-primary,
+html[data-skin-comp="hey"] .btn-outline-secondary,
+html[data-skin-comp="hey"] .btn-danger {
+    border-width: 2px;
+    border-radius: 999px;
+    font-weight: 700;
+    padding-left: 1.1rem;
+    padding-right: 1.1rem;
+}
+
+html[data-skin-comp="hey"] .form-control,
+html[data-skin-comp="hey"] .form-select {
+    border-width: 2px;
+}
+
+html[data-skin-comp="hey"] .sheet-settings-tabs .nav-link {
+    font-weight: 700;
+}
+
+/* Guardrail §16.7: never stamp-frame rows, cells, headers, chips or tabs. */
+html[data-skin-comp="hey"] .sheet-table tr,
+html[data-skin-comp="hey"] .sheet-table td,
+html[data-skin-comp="hey"] .sheet-table th,
+html[data-skin-comp="hey"] .sheet-opt,
+html[data-skin-comp="hey"] .sheet-agent-chip {
+    box-shadow: none;
+}
