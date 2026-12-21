@@ -187,7 +187,7 @@ def main() -> int:
                     check(overflow == 0, f"page horizontal overflow {overflow}px", failures)
                     check(page.locator("table.share-table thead th").count() == 9, "row-number + 8 columns", failures)
                     nums = page.locator("tbody .share-num").all_inner_texts()
-                    check("12,000.50" in nums and "1,500,000" in nums and "-320.5" in nums, f"grouped numbers {nums[:4]}", failures)
+                    check("12,000.5" in nums and "12,000.50" not in nums and "1,500,000" in nums and "-320.5" in nums, f"grouped numbers {nums[:4]}", failures)
                     check(page.locator(".share-foot-value").first.inner_text() == "1,614,730.75", "Sum footer grouped", failures)
                     check(page.locator(".share-chip.share-chip--3", has_text="Won").count() == 1, "select chip slot 3", failures)
                     check(page.locator("td.share-cell-check").first.inner_text().startswith("✓"), "checkbox ✓", failures)

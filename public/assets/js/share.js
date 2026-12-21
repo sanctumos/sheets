@@ -1,6 +1,6 @@
 // Sanctum Sheets - public share page behaviour (VISUAL-SPEC §13.2, §5.16). No dependencies, nothing persisted.
 //
-// * Numbers: locale digit grouping on the stored decimal string (no rounding, stored precision kept).
+// * Numbers: locale digit grouping on the stored decimal string (no rounding; no added trailing zeros).
 // * Click-to-sort: each header button sorts the RENDERED rows only, cycling asc -> desc -> stored order, with
 //   aria-sort on the sorted header. Empties sort last in both directions; ties keep stored order. Row numbers
 //   follow the view (they are display addresses, never ids).
@@ -15,12 +15,12 @@
       var raw = nodes[i].getAttribute('data-share-num');
       var m = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(raw);
       if (!m) continue;
-      var decimals = Math.min(20, (m[3] || '').length);
-      var fmt = cache[decimals];
+      // VISUAL-SPEC §5.16: locale grouping, stored precision, no added trailing zeros, nothing rounded.
+      var fmt = cache.fmt;
       if (!fmt) {
         try {
-          fmt = cache[decimals] = new Intl.NumberFormat(undefined, {
-            useGrouping: true, minimumFractionDigits: decimals, maximumFractionDigits: 20
+          fmt = cache.fmt = new Intl.NumberFormat(undefined, {
+            useGrouping: true, maximumFractionDigits: 20
           });
         } catch (e) {
           return;
