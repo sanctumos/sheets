@@ -371,12 +371,14 @@
       blocks[0] = 'loaded';
       computeVisible();
       headerHtml();
+      if (sel && (!count || !visible.length)) { sel = null; }
       if (sel) { sel.r = Math.min(sel.r, Math.max(0, count - 1)); sel.r2 = sel.r; sel.c = Math.min(sel.c, visible.length - 1); sel.c2 = sel.c; sel.rows = false; }
       renderBody(true);
       renderChips();
       renderCount();
       loadFooter();
-      updateToolbar();
+      // §5.2: the name box and fx follow the (clamped) active cell in the new view — never the old view's address.
+      afterSelect();
       if (window.SheetsPanels && window.SheetsPanels.viewChanged) { window.SheetsPanels.viewChanged(); }
     });
   }
