@@ -7,6 +7,7 @@
 
 require_once __DIR__ . '/domain.php';
 require_once __DIR__ . '/workbooks.php';
+require_once __DIR__ . '/query.php';
 
 const SHEETS_COLUMN_TYPES = ['text', 'number', 'date', 'checkbox', 'single_select'];
 const SHEETS_MAX_NAME_LENGTH = 200;
@@ -168,24 +169,14 @@ function sheetsRequireRow(int $id, ?PDO $db = null): array
 }
 
 /**
- * Rows in stored order (sort_order, id).
+ * Rows in stored order (sort_order, id), or filtered/sorted by the personal query (see query.php).
  *
- * @param array{limit?:mixed,offset?:mixed} $filters limit 1..1000 (default 200)
+ * @param array{limit?:mixed,offset?:mixed,sort?:mixed,f?:mixed} $filters limit 1..1000 (default 200)
  * @return list<array<string,mixed>>
  */
 function sheetsListRows(int $tableId, array $filters = [], ?PDO $db = null): array
 {
-    $db = $db ?? sheetsGetDb();
-    $limit = isset($filters['limit']) && is_numeric($filters['limit']) ? max(1, (int)$filters['limit']) : 200;
-    if ($limit !== PHP_INT_MAX) {
-        $limit = min(1000, $limit);
-    }
-    $offset = isset($filters['offset']) && is_numeric($filters['offset']) ? max(0, (int)$filters['offset']) : 0;
-    $stmt = $db->prepare('SELECT * FROM sheet_rows WHERE table_id = :t ORDER BY sort_order, id LIMIT ' . $limit . ' OFFSET ' . $offset);
-    $stmt->execute([':t' => $tableId]);
-    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    $cells = sheetsLoadRowCells(array_map(static fn(array $r): int => (int)$r['id'], $rows), $db);
-    return array_map(static fn(array $r): array => sheetsShapeRow($r, $cells[(int)$r['id']]), $rows);
+    return sheetsQueryRows($tableId, $filters, $db)['rows'];
 }
 
 // ---------------------------------------------------------------- validation
